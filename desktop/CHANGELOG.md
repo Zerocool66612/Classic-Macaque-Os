@@ -1,3 +1,10 @@
+## 0.50.01 — Macaque appearance presets and recent documents
+
+- Save and import validated portable .macaque-theme appearance presets in Appearance Manager.
+- Save a recovery preset automatically before applying an imported appearance.
+- Clear Recent Documents history without deleting user files.
+- Original implementation and offline tests; reviewed ZacOS 9 as a feature reference without copying code.
+
 ## 0.50.00 — Linux diagnostics expansion and classic appearance improvements
 
 - Portable appearance presets: save, import, validate and automatically back up before applying.
