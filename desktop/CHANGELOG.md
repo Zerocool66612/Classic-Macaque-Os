@@ -1,3 +1,8 @@
+## 0.50.04 — Preserve native Control Strip redesign during installation
+
+- Package installation and local rebuild compile the maintained embedded C++ source rather than regenerating it from the older upstream snapshot.
+- Retains existing module behavior and optional original frame.
+
 ## 0.50.03 — Platinum interface refinement
 
 - Original Qt stylesheet refinements: compact beveled scrollbars, progress bars, sliders, group boxes and default-button borders.

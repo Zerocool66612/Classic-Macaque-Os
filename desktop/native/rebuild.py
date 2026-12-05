@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess,sys,shlex
 import PySide6
 root=Path(__file__).parent
-subprocess.run([sys.executable,str(root/'prepare.py')],check=True)
+# Compile the maintained embedded source directly.
 try:
     flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','Qt6Widgets'],text=True))
 except (OSError,subprocess.CalledProcessError):

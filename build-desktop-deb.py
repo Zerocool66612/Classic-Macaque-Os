@@ -31,7 +31,7 @@ set -eu
 if [ "$1" = configure ]; then
  if command -v fc-cache >/dev/null 2>&1; then fc-cache -f /usr/share/fonts/truetype/macaque; fi
  cd /opt/macaque-classic
- /usr/bin/python3 native/prepare.py
+ # Compile the maintained embedded source directly; do not regenerate it.
  g++ -std=c++17 -shared -fPIC -O2 $(pkg-config --cflags Qt6Widgets) native/embedded-strip.cpp $(pkg-config --libs Qt6Widgets) -o native/libclassic-strip-embedded.so.new
  mv native/libclassic-strip-embedded.so.new native/libclassic-strip-embedded.so
  if [ -f /etc/greetd/config.toml ] && [ ! -f /etc/greetd/config.toml.before-macaque ]; then
