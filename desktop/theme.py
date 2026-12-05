@@ -23,7 +23,26 @@ def stylesheet(mode,accent='#287f70'):
  QTabWidget::pane {{border:1px solid {c['border']};background:{c['window']};}}
  QTabBar::tab {{background:{c['panel']};color:{c['text']};border:1px solid {c['border']};padding:7px 12px;}}
  QTabBar::tab:selected {{background:{c['title']};}}
- QScrollBar {{background:{c['panel']};}} QScrollBar::handle {{background:{c['border']};min-height:18px;min-width:18px;}}
+ QScrollBar:vertical {{width:16px;background:{c['title']};border:1px solid {c['border']};margin:16px 0;}}
+ QScrollBar:horizontal {{height:16px;background:{c['title']};border:1px solid {c['border']};margin:0 16px;}}
+ QScrollBar::handle {{background:{c['panel']};border-top:1px solid {c['edge']};border-left:1px solid {c['edge']};border-bottom:1px solid {c['border']};border-right:1px solid {c['border']};min-height:18px;min-width:18px;}}
+ QScrollBar::add-page,QScrollBar::sub-page {{background:transparent;}}
+ QScrollBar::sub-line:vertical {{height:15px;subcontrol-origin:margin;subcontrol-position:top;}}
+ QScrollBar::add-line:vertical {{height:15px;subcontrol-origin:margin;subcontrol-position:bottom;}}
+ QScrollBar::sub-line:horizontal {{width:15px;subcontrol-origin:margin;subcontrol-position:left;}}
+ QScrollBar::add-line:horizontal {{width:15px;subcontrol-origin:margin;subcontrol-position:right;}}
+ QScrollBar::sub-line,QScrollBar::add-line {{background:{c['panel']};border:1px outset {c['border']};}}
+ QScrollBar::sub-line:pressed,QScrollBar::add-line:pressed {{background:{c['title']};border:1px inset {c['border']};}}
+ QProgressBar {{background:{c['base']};border:1px solid {c['border']};text-align:center;min-height:16px;}}
+ QProgressBar::chunk {{background:{accent};border-top:1px solid {c['edge']};border-bottom:1px solid {c['border']};}}
+ QPushButton:default {{border:2px solid {c['text']};}}
+ QPushButton:focus,QToolButton:focus {{outline:1px dotted {c['text']};}}
+ QGroupBox {{border:1px solid {c['border']};margin-top:10px;padding-top:8px;}}
+ QGroupBox::title {{subcontrol-origin:margin;left:8px;padding:0 3px;}}
+ QSlider::groove:horizontal {{height:6px;background:{c['title']};border:1px inset {c['border']};}}
+ QSlider::handle:horizontal {{width:14px;margin:-5px 0;background:{c['panel']};border:1px outset {c['border']};}}
+ QSlider::groove:vertical {{width:6px;background:{c['title']};border:1px inset {c['border']};}}
+ QSlider::handle:vertical {{height:14px;margin:0 -5px;background:{c['panel']};border:1px outset {c['border']};}}
  QToolTip {{background:{c['panel']};color:{c['text']};border:1px solid {c['border']};padding:4px;}}
  QCalendarWidget QWidget {{background:{c['panel']};color:{c['text']};}}
  QCalendarWidget QAbstractItemView {{background:{c['base']};color:{c['text']};selection-background-color:{accent};selection-color:#fff;}}

@@ -1,3 +1,8 @@
+## 0.50.03 — Platinum interface refinement
+
+- Original Qt stylesheet refinements: compact beveled scrollbars, progress bars, sliders, group boxes and default-button borders.
+- Existing palettes, accent colors, window controls and applications retained. Inspired by Platinum9.1 and browser Platinum projects; no third-party artwork or fonts imported.
+
 ## 0.50.02 — Compact Platinum Control Strip
 
 - New 24-pixel compact frame with 31-pixel module spacing and angled grip.
