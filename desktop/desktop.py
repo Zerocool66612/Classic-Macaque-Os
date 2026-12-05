@@ -293,6 +293,15 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         key=uuid.uuid4().hex;self.stickies[key]='';self.persist();return key
     def add_recent(self,path):
         p=str(path);self.recent=[p]+[x for x in self.recent if x!=p];self.recent=self.recent[:12];self.persist()
+    def clear_recent_documents(self):
+        if not self.recent:return
+        answer=QMessageBox.question(self,'Clear Recent Documents',
+                 'Remove the list of recently opened documents?\n\nNo files will be deleted.',
+                 QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer==QMessageBox.Yes:
+            self.recent=[]
+            self.persist()
+
     def apply_appearance(self):
         self.apply_ui_theme();color=self.state.get('color','#7385b8');color=QColor(color).darker(230).name() if self.state.get('mode','light')=='dark' else color;pattern=self.state.get('pattern','Solid');pm=QPixmap(8,8);pm.fill(QColor(color));p=QPainter(pm);p.setPen(QColor(color).darker(115))
         if pattern=='Pinstripes':
@@ -607,6 +616,9 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         for path in self.recent:
             action=recent.addAction(Path(path).name,lambda checked=False,p=path:self.open_document(p));action.setEnabled(Path(path).exists())
         if not self.recent:recent.addAction('No recent documents').setEnabled(False)
+        else:
+            recent.addSeparator()
+            recent.addAction('Clear Recent Documents…',self.clear_recent_documents)
         sticky=menu.addMenu('Macaque Notes');sticky.addAction('New Sticky',lambda:self.launch('Macaque Notes'))
         for key,text in self.stickies.items():sticky.addAction(text[:30].replace('\n',' ') or 'Untitled sticky',lambda checked=False,k=key:self.launch('Macaque Notes',key=k))
         menu.addSeparator();self.add_power_actions(menu)
@@ -721,7 +733,55 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
                                ('Mouse & Pointer',lambda:self.launch('Mouse'))]:
             b=QPushButton(title+'…');b.clicked.connect(callback);extra_layout.addWidget(b)
         extra_layout.addStretch();tabs.addTab(extras,'Fonts, Sounds & More')
+        presets=QWidget();preset_layout=QVBoxLayout(presets)
+        notice=QLabel('Save your current colors, wallpaper, classic window controls and sounds as a portable Macaque theme. Imported themes contain settings only—no executable files or third-party artwork.')
+        notice.setWordWrap(True);preset_layout.addWidget(notice)
+        save=QPushButton('Save Current Appearance…');save.clicked.connect(self.save_appearance_preset);preset_layout.addWidget(save)
+        load=QPushButton('Import Appearance Preset…');load.clicked.connect(self.load_appearance_preset);preset_layout.addWidget(load)
+        preset_layout.addStretch();tabs.addTab(presets,'Theme Presets')
         return self.window('Appearance Manager',tabs,(740,570))
+
+    def save_appearance_preset(self):
+        from appearance_presets import SUFFIX, export_preset
+        folder=Path.home()/'Documents'
+        if not folder.is_dir():folder=Path.home()
+        path,_=QFileDialog.getSaveFileName(self,'Save Macaque Appearance',
+                    str(folder/('Macaque Appearance'+SUFFIX)), 'Macaque Themes (*.macaque-theme)')
+        if not path:return
+        if not path.lower().endswith(SUFFIX):path+=SUFFIX
+        try:
+            export_preset(path,self.state,Path(path).stem)
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,'Appearance Not Saved',str(exc));return
+        QMessageBox.information(self,'Appearance Saved','Your appearance preset was saved to:\n'+path)
+
+    def load_appearance_preset(self):
+        from appearance_presets import read_preset, export_preset, SUFFIX
+        path,_=QFileDialog.getOpenFileName(self,'Import Macaque Appearance',
+                    str(Path.home()/'Documents'), 'Macaque Themes (*.macaque-theme)')
+        if not path:return
+        try:
+            name,settings=read_preset(path)
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,'Theme Not Imported',str(exc));return
+        answer=QMessageBox.question(self,'Apply Appearance?',
+                    'Apply the appearance preset "'+name+'"?\n\nYour previous appearance will be saved for recovery. Documents and applications are not changed.',
+                    QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        try:
+            import uuid
+            backup=self.base/('appearance-before-import-'+time.strftime('%Y%m%d-%H%M%S')+
+                               '-'+uuid.uuid4().hex[:8]+SUFFIX)
+            export_preset(backup,self.state,'Before Appearance Import')
+            self.state.update(settings)
+            self.apply_appearance()
+            self.top_bar.update_layout()
+            for key in ('window_buttons','window_button_side'):
+                if key in settings:self.preferences_changed.emit(key,settings[key])
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,'Theme Not Applied',str(exc));return
+        QMessageBox.information(self,'Appearance Applied',
+                    'The preset is active. Previous appearance saved to:\n'+str(backup))
     def change_appearance(self,key,value):
         if key in ('color','pattern'):self.state['wallpaper']=''
         self.state[key]=value;self.apply_appearance()

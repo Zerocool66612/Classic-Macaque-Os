@@ -1,4 +1,8 @@
-## 0.50.00 — Linux diagnostics expansion
+## 0.50.00 — Linux diagnostics expansion and classic appearance improvements
+
+- Portable appearance presets: save, import, validate and automatically back up before applying.
+- Clear Recent Documents from the Macaque system menu without removing user files.
+- Adds original theme validation and offline regression tests, inspired by a review of ZacOS 9. Not a copy of its GPL source.
 
 - Add CPU, memory, storage, filesystem capacity and PCI inventory to Recovery & Diagnostics.
 - Retain existing desktop and installer functionality. Preview build; hardware validation pending.

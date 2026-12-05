@@ -37,6 +37,7 @@ jobs:
           cd desktop
           python3 test_update_center.py
           python3 test_classic_utilities.py
+          python3 test_appearance_presets.py
           cd ../iso
           python3 test_macaque_login.py
       - name: Build update package and checksum
