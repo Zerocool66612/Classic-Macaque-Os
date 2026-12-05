@@ -307,6 +307,7 @@ public:
         customBorder = QColor(settings.value("creatorBorder","").toString());
         backgroundPattern = qBound(0,settings.value("creatorPattern",0).toInt(),4);
         backgroundTexturePath = settings.value("creatorTexture","").toString();
+        compactPlatinum = settings.value("compactPlatinum",true).toBool();
         updateSize();
     }
 
@@ -341,6 +342,7 @@ protected:
         const QColor paintedSurface = customSurface.isValid() ? customSurface : surface;
         const QColor paintedModule = customModuleSurface.isValid() ? customModuleSurface : moduleSurface;
         const QColor paintedBorder = customBorder.isValid() ? customBorder : shadow;
+        if (compactPlatinum) { paintCompact(p, paintedSurface, paintedModule, highlight, paintedBorder, ink); return; }
         // Compact Platinum bar: two-tone raised frame, hairline shadow and lip.
         p.fillRect(rect(), paintedSurface);
         if (backgroundPattern == 4 && !backgroundTexturePath.isEmpty()) {
@@ -420,10 +422,43 @@ protected:
             p.drawPolygon(QPolygon({QPoint(x+34,stripHeightPx-10),QPoint(x+39,stripHeightPx-10),QPoint(x+36,stripHeightPx-7)}));
         }
     }
+    int step() const { return compactPlatinum ? 31 : moduleStepPx; }
+    int heightForStyle() const { return compactPlatinum ? 24 : stripHeightPx; }
+    void paintCompact(QPainter &p, QColor surface, QColor cellColor, QColor hi, QColor edge, QColor ink) {
+        p.fillRect(rect(),surface);
+        const QRect grip(0,0,23,24);
+        p.setPen(edge); p.setBrush(surface);
+        p.drawPolygon(QPolygon({QPoint(0,0),QPoint(17,0),QPoint(22,5),QPoint(22,18),QPoint(17,23),QPoint(0,23)}));
+        p.setPen(hi); p.drawLine(1,1,16,1); p.drawLine(1,1,1,22);
+        p.setPen(edge); p.drawRect(5,7,9,9);
+        p.setPen(hi); p.drawLine(6,8,13,8);
+        p.setPen(ink); p.setBrush(ink);
+        if(expanded) p.drawPolygon(QPolygon({QPoint(16,9),QPoint(20,12),QPoint(16,15)}));
+        else p.drawPolygon(QPolygon({QPoint(20,9),QPoint(16,12),QPoint(20,15)}));
+        if(!expanded) return;
+        const auto modules=activeModules();
+        for(int i=0;i<modules.size();++i) {
+            int x=24+i*step();
+            QRect cell(x,0,30,24);
+            p.fillRect(cell,cellColor);
+            p.setPen(hi); p.drawLine(x,0,x+28,0); p.drawLine(x,0,x,22);
+            p.setPen(edge); p.drawLine(x+29,0,x+29,23); p.drawLine(x,23,x+29,23);
+            QPixmap art(26,24); art.fill(Qt::transparent);
+            QPainter ip(&art); ip.setRenderHint(QPainter::Antialiasing,false);
+            QPixmap custom(customIconPaths.value(modules.at(i)));
+            if(custom.isNull()) icon(ip,modules.at(i),0,0);
+            else ip.drawPixmap(QRect(0,0,24,22),custom,custom.rect());
+            ip.end();
+            p.setRenderHint(QPainter::SmoothPixmapTransform,false);
+            p.drawPixmap(QRect(x+5,3,19,18),art,art.rect());
+        }
+        p.setPen(edge); p.drawLine(width()-1,0,width()-1,height()-1);
+        if(dragging) { p.setPen(QPen(ink,1,Qt::DashLine)); p.drawRect(rect().adjusted(1,1,-2,-2)); }
+    }
     void mouseMoveEvent(QMouseEvent *e) override {
         if (!dragging) {
             const int x = int(e->position().x());
-            const int slot = (x - 24) / moduleStepPx;
+            const int slot = (x - 24) / step();
             const QVector<int> active = activeModules();
             if (x < 24) setToolTip("Control Strip handle — drag to move, right-click for preferences");
             else if (expanded && slot >= 0 && slot < active.size())
@@ -445,7 +480,7 @@ protected:
         // No explicit pointer grab to release.
         if (qAbs(previewOffset - dragStartOffset) < 4 && qAbs(previewBottomOffset - dragStartBottomOffset) < 4) {
             expanded = !expanded;
-            setFixedSize(expanded ? activeWidth() : 24, stripHeightPx);
+            setFixedSize(expanded ? activeWidth() : 24, heightForStyle());
             applyPosition();
         } else {
             leftOffset = previewOffset;
@@ -472,7 +507,7 @@ protected:
             return;
         }
         if (!expanded) return;
-        int index=(x-24)/moduleStepPx;
+        int index=(x-24)/step();
         const QVector<int> active = activeModules();
         if (index<0 || index>=active.size()) return;
         index = active.at(index);
@@ -667,9 +702,9 @@ private:
         for (int id : order) if (visible[id]) ids.append(id);
         return ids;
     }
-    int activeWidth() const { return 26 + moduleStepPx * activeModules().size(); }
+    int activeWidth() const { return 26 + step() * activeModules().size(); }
     void updateSize() {
-        setFixedSize(expanded ? activeWidth() : 24, stripHeightPx);
+        setFixedSize(expanded ? activeWidth() : 24, heightForStyle());
         leftOffset = qBound(0, leftOffset, maximumOffset());
         applyPosition();
         update();
@@ -916,6 +951,14 @@ private:
             savePosition();
         });
         menu.addSeparator();
+        auto *compactAction = menu.addAction("Compact Platinum frame");
+        compactAction->setCheckable(true);
+        compactAction->setChecked(compactPlatinum);
+        QObject::connect(compactAction,&QAction::triggered,&menu,[this](bool checked){
+            compactPlatinum=checked;
+            QSettings("MacaqueOS","ClassicControlStripDesktop").setValue("compactPlatinum",checked);
+            updateSize();
+        });
         menu.addAction("Customize…", &menu, [this] {
             QTimer::singleShot(0, this, [this] { showCustomizeMenu(QCursor::pos()); });
         });
@@ -962,6 +1005,7 @@ private:
         move(leftOffset, qMax(0,parentWidget()->height()-height()-bottomOffset));
         raise();
     }
+    bool compactPlatinum = true;
     int stripHeightPx = 34;
     int moduleStepPx = 43;
     QColor customSurface;

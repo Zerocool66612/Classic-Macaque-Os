@@ -1,3 +1,9 @@
+## 0.50.02 — Compact Platinum Control Strip
+
+- New 24-pixel compact frame with 31-pixel module spacing and angled grip.
+- Right-click the grip to toggle Compact Platinum frame; previous custom dimensions and artwork remain available in the original frame.
+- Existing module actions, order, visibility, drag and collapse behavior retained in source. No new scrolling controls in this revision.
+
 ## 0.50.01 — Macaque appearance presets and recent documents
 
 - Save and import validated portable .macaque-theme appearance presets in Appearance Manager.
