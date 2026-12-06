@@ -1,3 +1,10 @@
+## 0.50.05
+
+- Initialize connected displays before desktop startup.
+- Include GPU firmware, Mesa diagnostics and video acceleration packages.
+- Allow XWayland for legacy applications in the native Wayland session.
+- Physical multi-monitor and GPU validation pending.
+
 ## 0.50.05 — Appearance & Desktop Polish
 
 - Fixed Control Strip expanded background gaps.

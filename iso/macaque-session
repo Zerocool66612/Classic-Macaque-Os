@@ -4,11 +4,10 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then exec dbus-run-session -- "$0"; f
 export MACAQUE_NATIVE_SESSION=1 MACAQUE_WAYLAND_SESSION=1
 export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=macaque
 export XDG_CURRENT_DESKTOP=Macaque:wlroots
-export QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland SDL_VIDEODRIVER=wayland
+export QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland,x11
 export GTK_USE_PORTAL=1 QT_QPA_PLATFORMTHEME=
-# Debian's labwc package includes XWayland, but this session never starts its
-# server or supplies an X display to clients. No automatic X11 fallback.
-export WLR_XWAYLAND=/usr/bin/false
+# Allow legacy applications through XWayland without changing the native desktop.
+unset WLR_XWAYLAND SDL_VIDEODRIVER
 unset DISPLAY XAUTHORITY QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
 if [ "${MACAQUE_NESTED_WAYLAND:-0}" != 1 ]; then unset WAYLAND_DISPLAY; fi
 mkdir -p "$HOME/.local/state/macaque"

@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as temp:
  env=dict(os.environ,HOME=temp,PATH=temp+':/usr/bin:/bin',CAPTURE=str(capture),DBUS_SESSION_BUS_ADDRESS='fixture-bus',DISPLAY=':77',XAUTHORITY='host',WAYLAND_DISPLAY='host-wayland',QT_PLUGIN_PATH='host')
  subprocess.run(['/bin/sh',str(ROOT/'iso/macaque-session')],env=env,check=True)
  result=json.loads(capture.read_text());e=result['env'];args=result['args']
- assert e['QT_QPA_PLATFORM']=='wayland' and e['WLR_XWAYLAND']=='/usr/bin/false'
+ assert e['QT_QPA_PLATFORM']=='wayland' and 'WLR_XWAYLAND' not in e
  assert e['XDG_SESSION_TYPE']=='wayland' and e['MACAQUE_WAYLAND_SESSION']=='1'
  assert not any(k in e for k in ('DISPLAY','XAUTHORITY','WAYLAND_DISPLAY','QT_PLUGIN_PATH'))
  assert '-S' in args and 'wayland_session.py' in args[-1]
