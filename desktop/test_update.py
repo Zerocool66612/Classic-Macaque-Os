@@ -32,9 +32,30 @@ with tempfile.TemporaryDirectory() as tmp:
     assert d.disk.restore('saved-trash').read_text()=='recover me'
     assert d.native_strip.theme_id()==2
     assert app.palette().color(QPalette.Base).lightness()<app.palette().color(QPalette.Text).lightness()
-    d.set_mode('light');assert d.native_strip.theme_id()==0
-    d.set_preference('sync_strip',False);d.set_mode('dark');assert d.native_strip.theme_id()==0
-    d.set_preference('sync_strip',True);assert d.native_strip.theme_id()==2
+    # Verify all three independent appearance themes.
+    d.set_mode('classic');assert d.native_strip.theme_id()==0
+    d.set_mode('light');assert d.native_strip.theme_id()==1
+    d.set_mode('dark');assert d.native_strip.theme_id()==2
+
+    # Independent Control Strip theme.
+    d.set_mode('light')
+    d.set_preference('sync_strip',False)
+    d.set_mode('dark')
+    assert d.native_strip.theme_id()==1
+
+    d.set_strip_theme('classic')
+    assert d.native_strip.theme_id()==0
+    assert d.state['mode']=='dark'
+
+    # Restore synchronization.
+    d.set_preference('sync_strip',True)
+    assert d.native_strip.theme_id()==2
+
+    # Verify synchronization from the Control Strip.
+    d.set_strip_theme('light')
+    assert d.state['mode']=='light'
+    assert d.native_strip.theme_id()==1
+    d.set_mode('dark')
     d.quick_settings(d.top_bar.quick_menu)
     action=next(a for a in d.top_bar.quick_menu.actions() if a.text()=='Dark Mode');action.trigger();assert d.state['mode']=='light'
     more=next(a.menu() for a in d.top_bar.quick_menu.actions() if a.text()=='More Options');clock_menu=next(a.menu() for a in more.actions() if a.text()=='Clock');clock=next(a for a in clock_menu.actions() if a.text()=='24-hour Clock');clock.trigger();assert not d.state['clock_24']
