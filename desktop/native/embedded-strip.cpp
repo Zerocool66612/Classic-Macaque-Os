@@ -1,3 +1,6 @@
+#include <QPainterPath>
+#include <QRegion>
+#include <QResizeEvent>
 #include <QApplication>
 #include <cmath>
 #include <QLockFile>
@@ -277,6 +280,9 @@ public:
         setWindowFlags(host ? Qt::Widget : (Qt::FramelessWindowHint | Qt::Tool));
         if (host) host->installEventFilter(this);
         setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_NoSystemBackground, false);
+        setAttribute(Qt::WA_OpaquePaintEvent, false);
+        setAutoFillBackground(false);
         setMouseTracking(true);
         setFixedSize(stripWidth, stripHeightPx);
         setToolTip("Classic Control Strip 2.0.6 — drag handle in any direction; right-click for position controls");
@@ -329,6 +335,33 @@ protected:
         if (watched == parentWidget() && event->type() == QEvent::Resize) applyPosition();
         return QWidget::eventFilter(watched,event);
     }
+
+    void updateRoundedMask() {
+        if (expanded || !compactPlatinum) {
+            clearMask();
+        } else {
+            QPolygon shape({
+                QPoint(0,0),
+                QPoint(17,0),
+                QPoint(23,5),
+                QPoint(23,19),
+                QPoint(18,24),
+                QPoint(0,24)
+            });
+            setMask(QRegion(shape));
+        }
+    }
+
+    void resizeEvent(QResizeEvent *event) override {
+        QWidget::resizeEvent(event);
+        updateRoundedMask();
+    }
+
+    void showEvent(QShowEvent *event) override {
+        QWidget::showEvent(event);
+        updateRoundedMask();
+    }
+
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
@@ -425,7 +458,9 @@ protected:
     int step() const { return compactPlatinum ? 31 : moduleStepPx; }
     int heightForStyle() const { return compactPlatinum ? 24 : stripHeightPx; }
     void paintCompact(QPainter &p, QColor surface, QColor cellColor, QColor hi, QColor edge, QColor ink) {
-        p.fillRect(rect(),surface);
+        // Paint only the expanded module area.
+        // Leave the shaped handle's outer corners transparent.
+        if (expanded) p.fillRect(rect(), surface);
         const QRect grip(0,0,23,24);
         p.setPen(edge); p.setBrush(surface);
         p.drawPolygon(QPolygon({QPoint(0,0),QPoint(17,0),QPoint(22,5),QPoint(22,18),QPoint(17,23),QPoint(0,23)}));
@@ -481,6 +516,7 @@ protected:
         if (qAbs(previewOffset - dragStartOffset) < 4 && qAbs(previewBottomOffset - dragStartBottomOffset) < 4) {
             expanded = !expanded;
             setFixedSize(expanded ? activeWidth() : 24, heightForStyle());
+        updateRoundedMask();
             applyPosition();
         } else {
             leftOffset = previewOffset;
@@ -705,6 +741,7 @@ private:
     int activeWidth() const { return 26 + step() * activeModules().size(); }
     void updateSize() {
         setFixedSize(expanded ? activeWidth() : 24, heightForStyle());
+        updateRoundedMask();
         leftOffset = qBound(0, leftOffset, maximumOffset());
         applyPosition();
         update();

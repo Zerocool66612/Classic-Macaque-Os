@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.50.04'
+VERSION='0.50.05'
 
 from menu_compat import Menu as QMenu
 
@@ -168,12 +168,14 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             self.play_sound('startup')
         elif attempt<8:
             QTimer.singleShot(1000,lambda:self.startup_audio(attempt+1))
-    def colors(self):return theme_colors(self.state.get('mode','light'))
+    def colors(self):return theme_colors(self.state.get('mode','classic'))
     def apply_ui_theme(self):
         c=self.colors();app=QApplication.instance();app.setStyleSheet(self.desktop_stylesheet())
         palette=app.palette()
         for role,key in [(QPalette.Window,'window'),(QPalette.WindowText,'text'),(QPalette.Base,'base'),(QPalette.AlternateBase,'panel'),(QPalette.Text,'text'),(QPalette.Button,'panel'),(QPalette.ButtonText,'text'),(QPalette.ToolTipBase,'panel'),(QPalette.ToolTipText,'text')]:palette.setColor(role,QColor(c[key]))
-        palette.setColor(QPalette.Highlight,QColor(self.state.get('accent','#287f70')));palette.setColor(QPalette.HighlightedText,Qt.white);app.setPalette(palette)
+        palette.setColor(QPalette.Highlight,QColor(self.state.get('accent','#a9d7ff')));palette.setColor(QPalette.HighlightedText,
+            Qt.black if palette.color(QPalette.Highlight).lightness()>150
+            else Qt.white);app.setPalette(palette)
         if hasattr(self,'top_bar'):self.top_bar.apply_theme()
         if hasattr(self,'area'):
             for window in self.area.subWindowList():window.bar.apply_controls()
@@ -182,11 +184,27 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         try:sync(self.state);self.decoration_error=''
         except (OSError,ValueError,subprocess.SubprocessError) as ex:self.decoration_error=str(ex)
     def sync_strip_theme(self):
-        if getattr(self,'native_strip',None) and self.state.get('sync_strip',True):self.native_strip.apply_theme(self.state.get('mode','light'))
+        if getattr(self,'native_strip',None) and self.state.get('sync_strip',True):
+            self.native_strip.apply_theme(self.state.get('mode','classic'))
+
+    def set_strip_theme(self,mode):
+        if not getattr(self,'native_strip',None):
+            return
+        self.native_strip.apply_theme(mode)
+        if self.state.get('sync_strip',True):
+            self.set_mode(mode)
+        else:
+            self.preferences_changed.emit('strip_theme',mode)
+
     def set_mode(self,mode):
-        if mode not in ('light','dark'):raise ValueError('Unknown desktop mode')
-        self.state['mode']=mode;self.apply_appearance()
-    def toggle_dark(self):self.set_mode('light' if self.state.get('mode','light')=='dark' else 'dark')
+        if mode not in ('classic','light','dark'):
+            raise ValueError('Unknown desktop mode')
+        self.state['mode']=mode
+        self.apply_appearance()
+        self.persist()
+        self.preferences_changed.emit('mode',mode)
+
+    def toggle_dark(self):self.set_mode('light' if self.state.get('mode','classic')=='dark' else 'dark')
     def set_preference(self,key,value):
         if self.state.get(key)==value:return
         self.state[key]=value;self.persist();self.clock();self.top_bar.update_layout();self.sync_strip_theme();self.preferences_changed.emit(key,value)
@@ -196,7 +214,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         if os.environ.get('MACAQUE_SILENT')!='1':return self.sound_theme.play(key)
     def quick_settings(self,menu):
         menu.clear();menu.addAction('Battery & Power…',lambda:self.launch('Battery & Power'));menu.addAction('USB Drives…',lambda:self.launch('USB Drives'));menu.addAction('Software Update…',lambda:self.launch('Software Update'));menu.addSeparator();menu.addAction('Screenshot…',lambda:self.launch('Screenshot'));menu.addAction('Laptop Controls…',lambda:self.launch('Laptop Controls'));menu.addAction('Terminal…',self.launch_terminal);menu.addAction('Setup Assistant…',lambda:self.launch('Setup Assistant'));menu.addAction('Accessibility…',lambda:self.launch('Accessibility'));menu.addAction('Software Center…',lambda:self.launch('Software Center'));menu.addAction('Lock & Sleep…',lambda:self.launch('Lock & Sleep'));menu.addAction('Settings…',self.settings);menu.addAction('Web Browser…',lambda:self.launch('Macaque Web'));workspace=menu.addMenu('Workspaces');self.workspace_menu(workspace);menu.addAction('Downloads…',lambda:self.launch('Downloads'));menu.addAction('App Compatibility…',lambda:self.launch('Classic Mac Apps'));menu.addAction('Flatpak Apps…',lambda:self.launch('Flatpak Apps'));menu.addAction('Classic Sounds…',lambda:self.launch('Classic Sounds'));menu.addSeparator()
-        mode=menu.addAction('Dark Mode');mode.setCheckable(True);mode.setChecked(self.state.get('mode','light')=='dark');mode.triggered.connect(self.toggle_dark)
+        mode=menu.addAction('Dark Mode');mode.setCheckable(True);mode.setChecked(self.state.get('mode','classic')=='dark');mode.triggered.connect(self.toggle_dark)
         quiet=menu.addAction('Do Not Disturb');quiet.setCheckable(True);quiet.setChecked(self.state.get('do_not_disturb',False));quiet.toggled.connect(lambda v:self.set_preference('do_not_disturb',v))
         muted=menu.addAction('Mute Desktop Sounds');muted.setCheckable(True);muted.setChecked(not self.state.get('sounds_enabled',True));muted.toggled.connect(lambda v:(self.set_preference('sounds_enabled',not v),self.sound_theme.stop() if v else None))
         menu.addSeparator();menu.addAction('Search Classic…',self.launch_palette);menu.addAction('Notifications…',self.notifications);menu.addAction('Sound Output…',lambda:self.launch('Sound'));menu.addAction('Wi-Fi & Network…',lambda:self.launch('Network'))
@@ -303,7 +321,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             self.persist()
 
     def apply_appearance(self):
-        self.apply_ui_theme();color=self.state.get('color','#7385b8');color=QColor(color).darker(230).name() if self.state.get('mode','light')=='dark' else color;pattern=self.state.get('pattern','Solid');pm=QPixmap(8,8);pm.fill(QColor(color));p=QPainter(pm);p.setPen(QColor(color).darker(115))
+        self.apply_ui_theme();color=self.state.get('color','#7385b8');color=QColor(color).darker(230).name() if self.state.get('mode','classic')=='dark' else color;pattern=self.state.get('pattern','Solid');pm=QPixmap(8,8);pm.fill(QColor(color));p=QPainter(pm);p.setPen(QColor(color).darker(115))
         if pattern=='Pinstripes':
             for y in (0,4):p.drawLine(0,y,7,y)
         elif pattern=='Dither':
@@ -343,12 +361,27 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         entries.insert(-1,('Terminal','terminal',self.launch_terminal))
         if installer_available():entries.insert(-1,('Install Macaque Classic','disk',self.launch_installer))
         for title,kind,callback in entries:
-            b=DesktopIcon(self,self.area.viewport());b.setProperty('iconKey',title);b.setProperty('dropTarget','trash' if title=='Trash' else str(self.disk.root/('Documents' if title=='Documents' else 'Desktop')) if title=='Documents' else str(self.disk.root) if title=='Macaque HD' else None);b.setText(title);b.setIcon(icon(kind));b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIconSize(QSize(48,48));b.setFixedSize(128,86);b.setStyleSheet('QToolButton {background:transparent;color:white;border:0;font-weight:bold;padding:3px;} QToolButton:hover {background:#ffffff20;border:1px dotted #eee;} QToolButton:checked,QToolButton:pressed {background:#a9d7ff;color:#10283f;border:1px solid #619bcb;} QToolButton:focus {outline:none;border:1px dotted #a9d7ff;}');b.setToolTip('Double-click to open');b.installEventFilter(self);b.setProperty('desktopCallback',callback);b.setContextMenuPolicy(Qt.CustomContextMenu);b.customContextMenuRequested.connect(lambda pos,button=b,t=title,fn=callback:self.fixed_icon_menu(button,t,fn,pos));self.icons.append(b);b.show()
+            b=DesktopIcon(self,self.area.viewport());b.setProperty('iconKey',title);b.setProperty('dropTarget','trash' if title=='Trash' else str(self.disk.root/('Documents' if title=='Documents' else 'Desktop')) if title=='Documents' else str(self.disk.root) if title=='Macaque HD' else None);b.setText(title);b.setIcon(icon(kind));b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIconSize(QSize(48,48));b.setFixedSize(128,86);b.setStyleSheet('QToolButton {background:transparent;color:white;border:0;font-weight:bold;padding:3px;} QToolButton:hover {background:#ffffff20;border:1px dotted #eee;} QToolButton:checked,QToolButton:pressed {background:palette(highlight);color:palette(highlighted-text);border:1px solid palette(highlight);} QToolButton:focus {outline:none;border:1px dotted palette(highlight);}');b.setToolTip('Double-click to open');b.installEventFilter(self);b.setProperty('desktopCallback',callback);b.setContextMenuPolicy(Qt.CustomContextMenu);b.customContextMenuRequested.connect(lambda pos,button=b,t=title,fn=callback:self.fixed_icon_menu(button,t,fn,pos));self.icons.append(b);b.show()
     def eventFilter(self,watched,event):
         from PySide6.QtCore import QEvent,QRect
         from shiboken6 import isValid
         if not hasattr(self,'icons') or not isValid(self.area):return False
         if hasattr(self,'area') and watched==self.area.viewport():
+
+            if (event.type()==QEvent.MouseButtonPress
+                    and event.button()==Qt.LeftButton
+                    and not event.modifiers() & (
+                        Qt.ControlModifier | Qt.ShiftModifier
+                    )):
+                child=self.area.viewport().childAt(
+                    event.position().toPoint()
+                )
+                if child is None:
+                    for button in self.icons+self.desktop_extras:
+                        if isValid(button):
+                            button.setChecked(False)
+                            button.update()
+
             # QMdiArea handles viewport context events itself on some platforms.
             # Route the background gesture directly, without touching child icons.
             if event.type()==QEvent.MouseButtonRelease and event.button()==Qt.RightButton:
@@ -393,7 +426,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         for button in self.desktop_extras:button.removeEventFilter(self);button.hide();button.deleteLater()
         self.desktop_extras=[]
         for path in sorted((self.disk.root/'Desktop').iterdir())[:36]:
-            b=DesktopIcon(self,self.area.viewport());b.setProperty('iconKey',str(path.relative_to(self.disk.root)));b.setProperty('filePath',str(path));b.setProperty('dropTarget',str(path) if path.is_dir() else None);b.setText(path.name);b.setIcon(icon('folder' if path.is_dir() else 'note'));b.setIconSize(QSize(48,48));b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setFixedSize(125,86);b.setStyleSheet('QToolButton {background:transparent;color:white;border:0;font-weight:bold;} QToolButton:hover {background:#ffffff20;border:1px dotted white;} QToolButton:checked,QToolButton:pressed {background:#a9d7ff;color:#10283f;border:1px solid #619bcb;} QToolButton:focus {outline:none;border:1px dotted #a9d7ff;}');b.setProperty('desktopCallback',lambda p=path:self.open_item(p));b.installEventFilter(self);b.setContextMenuPolicy(Qt.CustomContextMenu);b.customContextMenuRequested.connect(lambda pos,p=path,button=b:self.desktop_item_menu(button,p,pos));self.desktop_extras.append(b);b.show()
+            b=DesktopIcon(self,self.area.viewport());b.setProperty('iconKey',str(path.relative_to(self.disk.root)));b.setProperty('filePath',str(path));b.setProperty('dropTarget',str(path) if path.is_dir() else None);b.setText(path.name);b.setIcon(icon('folder' if path.is_dir() else 'note'));b.setIconSize(QSize(48,48));b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setFixedSize(125,86);b.setStyleSheet('QToolButton {background:transparent;color:white;border:0;font-weight:bold;} QToolButton:hover {background:#ffffff20;border:1px dotted white;} QToolButton:checked,QToolButton:pressed {background:palette(highlight);color:palette(highlighted-text);border:1px solid palette(highlight);} QToolButton:focus {outline:none;border:1px dotted palette(highlight);}');b.setProperty('desktopCallback',lambda p=path:self.open_item(p));b.installEventFilter(self);b.setContextMenuPolicy(Qt.CustomContextMenu);b.customContextMenuRequested.connect(lambda pos,p=path,button=b:self.desktop_item_menu(button,p,pos));self.desktop_extras.append(b);b.show()
         from classic_files import metadata,is_alias,LABELS
         for button in self.desktop_extras:
             path=Path(button.property('filePath'));data=metadata(self,path)
@@ -654,7 +687,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             from classic_files import clean_up
             m.addAction('Switch Icon / List View',current.toggle_view);m.addAction('Enclosing Folder',current.go_up);m.addAction('Clean Up Folder Icons',lambda:clean_up(current))
             spatial=m.addAction('Spatial Folders');spatial.setCheckable(True);spatial.setChecked(self.state.get('spatial_folders',True));spatial.toggled.connect(lambda value:self.set_preference('spatial_folders',value))
-        m.addAction('Dark Mode' if self.state.get('mode','light')!='dark' else 'Light Mode',self.toggle_dark);m.addAction('Search & Launch…',self.launch_palette);m.addAction('Clean Up Desktop',self.clean_up_icons);m.addAction('Appearance…',self.appearance);m.addSeparator();m.addAction('Show Control Strip',lambda:self.native_strip.show() if self.native_strip else self.diagnostics());m.addAction('Full Screen',self.fullscreen)
+        m.addAction('Dark Mode' if self.state.get('mode','classic')!='dark' else 'Light Mode',self.toggle_dark);m.addAction('Search & Launch…',self.launch_palette);m.addAction('Clean Up Desktop',self.clean_up_icons);m.addAction('Appearance…',self.appearance);m.addSeparator();m.addAction('Show Control Strip',lambda:self.native_strip.show() if self.native_strip else self.diagnostics());m.addAction('Full Screen',self.fullscreen)
     def special_menu(self):
         m=self.top_bar.special;m.clear();m.addAction('Empty Trash…',self.empty_trash);m.addAction('Manage Macaque Notes…',self.manage_stickies);m.addSeparator();m.addAction('Screen Saver Preview',self.screensaver);m.addAction('Restart Desktop…',self.restart);m.addAction('Quit Desktop',self.close)
     def window_menu(self,target=None):
@@ -708,14 +741,56 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         return self.window('Control Panels',panel,(500,300))
     def appearance(self):
         tabs=QTabWidget();desktop=QWidget();layout=QVBoxLayout(desktop);layout.addWidget(QLabel('Desktop mode'))
-        mode=QComboBox();mode.addItems(['Light','Dark']);mode.setCurrentText(self.state.get('mode','light').title());mode.currentTextChanged.connect(lambda value:self.set_mode(value.lower()));layout.addWidget(mode)
+        themes={'Classic Platinum':'classic','Light':'light','Dark':'dark'}
+        labels={v:k for k,v in themes.items()}
+
+        mode=QComboBox()
+        mode.addItems(list(themes))
+        mode.setCurrentText(labels.get(self.state.get('mode','classic'),'Classic Platinum'))
+        mode.currentTextChanged.connect(lambda value:self.set_mode(themes[value]))
+        layout.addWidget(mode)
+
+        layout.addWidget(QLabel('Control Strip theme'))
+        strip_mode=QComboBox()
+        strip_mode.addItems(list(themes))
+        current=self.native_strip.theme_id() if self.native_strip else 0
+        strip_mode.setCurrentIndex(current)
+        strip_mode.currentTextChanged.connect(lambda value:self.set_strip_theme(themes[value]))
+        layout.addWidget(strip_mode)
+
+        sync=QCheckBox('Synchronize desktop and Control Strip themes')
+        sync.setChecked(self.state.get('sync_strip',True))
+        sync.toggled.connect(lambda value:self.set_preference('sync_strip',value))
+        layout.addWidget(sync)
+
+        def refresh_themes(*args):
+            mode.blockSignals(True)
+            strip_mode.blockSignals(True)
+            mode.setCurrentText(labels.get(self.state.get('mode','classic'),'Classic Platinum'))
+            if self.native_strip:
+                strip_mode.setCurrentIndex(self.native_strip.theme_id())
+            mode.blockSignals(False)
+            strip_mode.blockSignals(False)
+
+        refresh_timer=QTimer(desktop)
+        refresh_timer.timeout.connect(refresh_themes)
+        refresh_timer.start(300)
+
         from window_controls import add_control_preferences
         add_control_preferences(layout,self)
-        sync=QCheckBox('Match Control Strip to desktop mode');sync.setChecked(self.state.get('sync_strip',True));sync.toggled.connect(lambda value:self.set_preference('sync_strip',value));layout.addWidget(sync)
         compact=QCheckBox('Compact top bar');compact.setChecked(self.state.get('compact_bar',True));compact.toggled.connect(lambda value:self.set_preference('compact_bar',value));layout.addWidget(compact)
         layout.addWidget(QLabel('Accent color'));accents=QHBoxLayout();layout.addLayout(accents)
-        for name,accent in [('Macaque Teal','#287f70'),('Ocean','#356cbd'),('Violet','#8657ba'),('Amber','#a36c15')]:
+        for name,accent in [('Light Blue','#a9d7ff'),('Macaque Teal','#287f70'),('Ocean','#356cbd'),('Violet','#8657ba'),('Amber','#a36c15')]:
             button=QPushButton(name);button.clicked.connect(lambda checked=False,a=accent:self.change_appearance('accent',a));accents.addWidget(button)
+
+        custom_accent=QPushButton('Custom Accent Color…')
+        custom_accent.clicked.connect(self.choose_custom_accent)
+        layout.addWidget(custom_accent)
+
+        reset_appearance=QPushButton('Reset Appearance to Defaults')
+        reset_appearance.clicked.connect(self.reset_appearance_defaults)
+        layout.addWidget(reset_appearance)
+
         layout.addWidget(QLabel('Desktop colors'))
         colors=QHBoxLayout();layout.addLayout(colors)
         for name,color in [('Classic','#7385b8'),('Lagoon','#3c9195'),('Orchid','#817298'),('Graphite','#626873'),('Sage','#7b927c')]:
@@ -739,7 +814,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         save=QPushButton('Save Current Appearance…');save.clicked.connect(self.save_appearance_preset);preset_layout.addWidget(save)
         load=QPushButton('Import Appearance Preset…');load.clicked.connect(self.load_appearance_preset);preset_layout.addWidget(load)
         preset_layout.addStretch();tabs.addTab(presets,'Theme Presets')
-        return self.window('Appearance Manager',tabs,(740,570))
+        return self.window('Appearance Manager',tabs,(740,650))
 
     def save_appearance_preset(self):
         from appearance_presets import SUFFIX, export_preset
@@ -782,9 +857,53 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             QMessageBox.warning(self,'Theme Not Applied',str(exc));return
         QMessageBox.information(self,'Appearance Applied',
                     'The preset is active. Previous appearance saved to:\n'+str(backup))
+
+    def choose_custom_accent(self):
+        from PySide6.QtWidgets import QColorDialog
+        current=QColor(self.state.get('accent','#a9d7ff'))
+        color=QColorDialog.getColor(
+            current,self,'Choose System Accent Color'
+        )
+        if color.isValid():
+            self.change_appearance('accent',color.name())
+            self.refresh_desktop_accents()
+
+    def refresh_desktop_accents(self):
+        from shiboken6 import isValid
+        for button in self.icons + self.desktop_extras:
+            if isValid(button):
+                if hasattr(button,'refresh_accent'):
+                    button.refresh_accent()
+                button.update()
+
+    def reset_appearance_defaults(self):
+        answer=QMessageBox.question(
+            self,
+            'Reset Appearance',
+            'Restore the default Macaque Classic appearance?'
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        self.state.update({
+            'mode':'classic',
+            'accent':'#a9d7ff',
+            'color':'#7385b8',
+            'pattern':'Solid',
+            'sync_strip':True,
+            'compact_bar':True
+        })
+
+        self.apply_appearance()
+        self.refresh_desktop_accents()
+        self.sync_strip_theme()
+        self.persist()
+
     def change_appearance(self,key,value):
         if key in ('color','pattern'):self.state['wallpaper']=''
         self.state[key]=value;self.apply_appearance()
+        if key=='accent':
+            self.refresh_desktop_accents()
     def calendar(self):
         panel=QWidget();layout=QVBoxLayout(panel);label=QLabel(QDateTime.currentDateTime().toString('dddd, MMMM d yyyy · h:mm AP'));layout.addWidget(label);cal=QCalendarWidget();layout.addWidget(cal);layout.addWidget(QLabel('Uses the host clock. Change the system time in your Linux settings.'));return self.window('Date & Time',panel,(480,370))
     def memory(self):

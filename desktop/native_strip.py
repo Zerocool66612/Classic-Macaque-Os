@@ -27,20 +27,32 @@ class NativeStrip:
         self.lib.classic_strip_read_volume.restype=ctypes.c_int
         self.lib.classic_strip_write_volume.argtypes=[ctypes.c_int];self.lib.classic_strip_write_volume.restype=None
         self.lib.classic_strip_take_request.argtypes=[];self.lib.classic_strip_take_request.restype=ctypes.c_char_p
-        self.widget=None; self.create()
+        self.widget=None; self.create(); self.last_theme=self.theme_id()
         self.timer=QTimer(desktop); self.timer.timeout.connect(self.check_restart); self.timer.start(150)
     def create(self):
         pointer=self.lib.classic_strip_create(getCppPointer(self.desktop.area.viewport())[0])
         if not pointer:raise RuntimeError('Native strip creation failed')
         self.widget=wrapInstance(pointer,QWidget)
-        if self.desktop.state.get("sync_strip",True):self.apply_theme(self.desktop.state.get("mode","light"))
+        if self.desktop.state.get("sync_strip",True):self.apply_theme(self.desktop.state.get("mode","classic"))
     def show(self):self.widget.show();self.widget.raise_()
     def check_restart(self):
+        current=self.theme_id()
+        if current != self.last_theme:
+            self.last_theme=current
+            mode={0:'classic',1:'light',2:'dark'}.get(current,'classic')
+            if self.desktop.state.get('sync_strip',True):
+                self.desktop.set_mode(mode)
+            else:
+                self.desktop.preferences_changed.emit('strip_theme',mode)
         self.dispatch_requests()
         if self.widget.property('restartRequested'):
             self.widget.hide(); self.widget.deleteLater(); self.create(); self.desktop.strip=self.widget
 
-    def apply_theme(self,mode):self.lib.classic_strip_set_theme(getCppPointer(self.widget)[0],2 if mode=='dark' else 0)
+    def apply_theme(self,mode):
+        value={'classic':0,'light':1,'dark':2}.get(mode,0)
+        self.lib.classic_strip_set_theme(getCppPointer(self.widget)[0],value)
+        self.last_theme=value
+
     def theme_id(self):return self.lib.classic_strip_theme(getCppPointer(self.widget)[0])
     @staticmethod
     def has_audio_backend():return bool(shutil.which('wpctl') or shutil.which('pactl'))

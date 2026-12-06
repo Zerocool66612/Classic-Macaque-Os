@@ -1,3 +1,17 @@
+## 0.50.05 — Appearance & Desktop Polish
+
+- Fixed Control Strip expanded background gaps.
+- Preserved transparent collapsed Control Strip corners.
+- Improved Classic Platinum appearance.
+- Added custom system accent color selection.
+- Unified desktop and Finder accent colors.
+- Removed unwanted yellow selection highlights.
+- Corrected desktop icon selection behavior.
+- Added independent desktop and Control Strip themes.
+- Added optional two-way theme synchronization.
+- Added Reset Appearance to Defaults.
+- Added empty-desktop deselection handling.
+
 ## 0.50.04 — Preserve native Control Strip redesign during installation
 
 - Package installation and local rebuild compile the maintained embedded C++ source rather than regenerating it from the older upstream snapshot.

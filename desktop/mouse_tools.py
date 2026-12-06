@@ -99,9 +99,87 @@ class FileList(SpringView,QTreeWidget):
 class DesktopIcon(QToolButton):
     def __init__(self,d,parent):
         super().__init__(parent);self.setObjectName('desktopFileIcon');self.d=d;self.press=None;self.moved=False;self.setCheckable(True);self.setAcceptDrops(True)
+
+
+
+    def refresh_accent(self):
+        accent = QColor(self.d.state.get('accent', '#a9d7ff'))
+
+        if not accent.isValid():
+            accent = QColor('#a9d7ff')
+
+        color = accent.name()
+        foreground = '#111111' if accent.lightness() > 150 else '#ffffff'
+
+        if getattr(self, '_last_accent', None) == color:
+            return
+
+        self._last_accent = color
+
+        self.setStyleSheet(f"""
+            QToolButton#desktopFileIcon {{
+                background: transparent;
+                color: white;
+                border: 1px solid transparent;
+                font-weight: bold;
+                padding: 3px;
+            }}
+            QToolButton#desktopFileIcon:hover {{
+                background: rgba(
+                    {accent.red()},
+                    {accent.green()},
+                    {accent.blue()}, 45
+                );
+                border: 1px dotted {color};
+            }}
+            QToolButton#desktopFileIcon:checked,
+            QToolButton#desktopFileIcon:pressed {{
+                background: {color};
+                color: {foreground};
+                border: 1px solid {color};
+            }}
+            QToolButton#desktopFileIcon:focus {{
+                outline: none;
+                border: 1px dotted {color};
+            }}
+        """)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._last_accent = None
+        self.refresh_accent()
+
+    def paintEvent(self, event):
+        self.refresh_accent()
+        super().paintEvent(event)
+
     def mousePressEvent(self,e):
-        if e.button()==Qt.LeftButton:self.press=e.position().toPoint();self.moved=False
+        if e.button()==Qt.LeftButton:
+            self.press=e.position().toPoint()
+            self.moved=False
+
+            multi = bool(e.modifiers() & (
+                Qt.ControlModifier | Qt.ShiftModifier
+            ))
+
+            if not multi:
+                for button in self.parentWidget().findChildren(DesktopIcon):
+                    if button is not self:
+                        button.setChecked(False)
+                        button.update()
+
         super().mousePressEvent(e)
+
+    def nextCheckState(self):
+        modifiers = QApplication.keyboardModifiers()
+
+        if modifiers & (Qt.ControlModifier | Qt.ShiftModifier):
+            self.setChecked(not self.isChecked())
+        else:
+            self.setChecked(True)
+
+        self.update()
+
     def mouseMoveEvent(self,e):
         if self.press is not None and e.buttons()&Qt.LeftButton:
             if not self.moved and (e.position().toPoint()-self.press).manhattanLength()<self.d.state.get('drag_distance',10):return
