@@ -14,8 +14,9 @@ from session_control import serve,socket_path,decode_action
 app=QApplication([])
 base={'MACAQUE_WAYLAND_SESSION':'1','WAYLAND_DISPLAY':'wayland-9','XDG_RUNTIME_DIR':'/run/user/1000','DISPLAY':':0','XAUTHORITY':'host','QT_PLUGIN_PATH':'host','LD_LIBRARY_PATH':'host','DBUS_SESSION_BUS_ADDRESS':'user-bus'}
 env=native_environment(base)
-assert all(k not in env for k in ('DISPLAY','XAUTHORITY','QT_PLUGIN_PATH','LD_LIBRARY_PATH'))
-assert env['QT_QPA_PLATFORM']=='wayland' and env['GDK_BACKEND']=='wayland' and env['DBUS_SESSION_BUS_ADDRESS']=='user-bus'
+assert all(k not in env for k in ('QT_PLUGIN_PATH','LD_LIBRARY_PATH'))
+assert env['DISPLAY']==base['DISPLAY'] and env['XAUTHORITY']==base['XAUTHORITY']
+assert env['QT_QPA_PLATFORM']=='wayland' and env['GDK_BACKEND']=='wayland,x11' and env['DBUS_SESSION_BUS_ADDRESS']=='user-bus'
 assert child_environment(base,'/private')['XDG_CONFIG_HOME']=='/private'
 args=flatpak_command('org.gimp.GIMP','/volume',env)
 assert '--socket=wayland' in args and '--nosocket=x11' in args and '--nosocket=fallback-x11' in args
