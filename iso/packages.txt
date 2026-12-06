@@ -111,3 +111,13 @@ gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-plugins-ugly
+
+# Hardware graphics and diagnostics
+firmware-intel-graphics
+mesa-utils
+vulkan-tools
+libegl-mesa0
+libglx-mesa0
+mesa-va-drivers
+mesa-vdpau-drivers
+xwayland

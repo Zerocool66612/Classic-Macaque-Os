@@ -70,6 +70,19 @@ def guard(token):
  try:finish(token,False)
  except (ValueError,OSError,subprocess.SubprocessError):pass
 
+def enable_connected():
+ available=status()
+ enabled=[x for x in available if x['enabled']]
+ right=max((x['position'][0]+int(int(x['current'].split('x')[0])/x['scale']) for x in enabled if x['current']),default=0)
+ for item in available:
+  if item['enabled'] or not item['modes']:continue
+  args=['wlr-randr','--output',item['name'],'--on','--preferred','--pos',f'{right},0']
+  try:
+   run([*args,'--dryrun']);run(args)
+   updated=next(x for x in status() if x['name']==item['name'])
+   if updated['current']:right+=int(int(updated['current'].split('x')[0])/updated['scale'])
+  except (ValueError,StopIteration,subprocess.SubprocessError):continue
+
 def restore_saved():
  try:items=json.loads((folder()/'displays.json').read_text()).values()
  except (OSError,ValueError):return
@@ -80,4 +93,6 @@ def restore_saved():
   except (ValueError,subprocess.SubprocessError):continue
 if __name__=='__main__':
  if sys.argv[1:2]==['--guard'] and len(sys.argv)==3:guard(sys.argv[2])
- elif sys.argv[1:]==['--restore']:restore_saved()
+ elif sys.argv[1:]==['--restore']:
+  enable_connected()
+  restore_saved()
