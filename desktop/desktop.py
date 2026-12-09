@@ -976,6 +976,14 @@ if __name__=='__main__':
         from session_control import serve
         desktop.session_server=serve(desktop)
         desktop.showMaximized()
+        if os.environ.get('MACAQUE_SAFE_SESSION')!='1':
+            from secondary_display import SecondaryDisplays
+            desktop.secondary_displays=SecondaryDisplays(desktop)
+            action=QAction('Move active window to second monitor',desktop)
+            action.setShortcut(QKeySequence('Ctrl+Alt+M'))
+            action.triggered.connect(desktop.secondary_displays.move_active)
+            desktop.addAction(action)
+            desktop.top_bar.help.addAction(action)
     else:desktop.show()
     if '--screenshot' in sys.argv:
         def capture():
