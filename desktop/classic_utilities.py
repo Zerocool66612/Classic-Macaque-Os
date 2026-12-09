@@ -52,18 +52,22 @@ def local_hardware():
             'system':platform.system()+' '+platform.release()}
 
 def hardware_summary():
-    lines=["Macaque Classic System Profiler","",f"System: {platform.system()} {platform.release()}",
-           f"Architecture: {platform.machine()}",f"Processor: {platform.processor() or 'Unknown'}",
-           f"CPU threads: {os.cpu_count() or 'Unknown'}"]
+    info=local_hardware()
+    lines=["Macaque Classic System Profiler","",f"System: {info['system']}",
+           f"Architecture: {info['architecture']}",f"Processor: {info['processor']}",
+           f"CPU threads: {os.cpu_count() or 'Unknown'}",f"Memory: {info['memory']}",
+           "", "Graphics:",info['graphics']]
+    lines.extend(["","Graphics drivers:",safe_command(["lspci","-nnk"]) if not Path("/sys/class/drm").exists() else
+                  "\n".join(f"{p.name}: {p.resolve().name}" for p in sorted(Path("/sys/class/drm").glob("card[0-9]*/device/driver"))) or "No DRM driver detected",
+                  "", "Vulkan diagnostics:",safe_command(["vulkaninfo","--summary"],timeout=5),
+                  "", "Network:",safe_command(["nmcli","-t","-f","DEVICE,TYPE,STATE","device","status"]),
+                  "", "Root filesystem:"])
     try:
-        mem=next((line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemTotal:")),None)
-        if mem:lines.append("Memory: "+mem.split(":",1)[1].strip())
-    except OSError:pass
-    for title,argv in [("Graphics",["lspci","-nn"]),("Network",["nmcli","-t","-f","DEVICE,TYPE,STATE","device","status"])]:
-        result=safe_command(argv)
-        if title=="Graphics" and result!="Not available":
-            result="\n".join(line for line in result.splitlines() if any(x in line.lower() for x in ("vga","display","3d controller"))) or "Unknown"
-        lines.extend(["",title+":",result])
+        usage=shutil.disk_usage("/")
+        lines.append(f"{usage.total/1024**3:.1f} GiB total; {usage.free/1024**3:.1f} GiB free")
+    except OSError:
+        lines.append("Unavailable")
+    lines.extend(["","GPU detection alone does not prove application hardware acceleration."])
     return "\n".join(lines)
 
 class SystemProfiler(QWidget):
