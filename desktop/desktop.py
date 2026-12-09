@@ -184,8 +184,10 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         try:sync(self.state);self.decoration_error=''
         except (OSError,ValueError,subprocess.SubprocessError) as ex:self.decoration_error=str(ex)
     def sync_strip_theme(self):
-        if getattr(self,'native_strip',None) and self.state.get('sync_strip',True):
-            self.native_strip.apply_theme(self.state.get('mode','classic'))
+        if getattr(self,'native_strip',None):
+            mode=self.state.get('mode','classic') if self.state.get('sync_strip',True) else self.state.get('strip_theme')
+            if mode in ('classic','light','dark'):
+                self.native_strip.apply_theme(mode)
 
     def set_strip_theme(self,mode):
         if not getattr(self,'native_strip',None):
@@ -194,6 +196,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         if self.state.get('sync_strip',True):
             self.set_mode(mode)
         else:
+            self.state['strip_theme']=mode
+            self.persist()
             self.preferences_changed.emit('strip_theme',mode)
 
     def set_mode(self,mode):
