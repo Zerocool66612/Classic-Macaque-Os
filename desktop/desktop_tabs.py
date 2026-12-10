@@ -12,7 +12,7 @@ class DesktopTabs(QObject):
         return False
     def index(self,w):return next((i for i in range(self.bar.count()) if self.bar.tabData(i) is w),-1)
     def attach(self,w,geometry=None):
-        if not isValid(w) or w in self.records:return
+        if not self.d.state.get('desktop_tabs_enabled',True) or not isValid(w) or w in self.records:return
         if w.isMaximized() or w.isMinimized():w.showNormal()
         if w.shaded:w.shade()
         self.records[w]={'geometry':QRect(geometry or w.geometry()),'drawer_size':w.size(),'open':False};w.setProperty('desktop_tabbed',True)
