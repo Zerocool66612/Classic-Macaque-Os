@@ -28,6 +28,16 @@ def render(source='/etc/xdg/macaque/labwc/rc.xml'):
  root=ET.parse(source).getroot()
  from decoration_settings import decorate
  decorate(root)
+ try:snapping=json.loads((folder()/'window-management.json').read_text()).get('snapping',True)
+ except (OSError,ValueError,AttributeError):snapping=True
+ if not snapping:
+  snap=root.find('snapping')
+  if snap is not None:
+   for child in list(snap):snap.remove(child)
+   ET.SubElement(snap,'range',inner='0',outer='0')
+   ET.SubElement(snap,'cornerRange').text='0'
+   ET.SubElement(snap,'topMaximize').text='no'
+   ET.SubElement(snap,'overlay',enabled='no')
  lib=root.find('libinput')
  if lib is None:lib=ET.SubElement(root,'libinput')
  for device in list(lib):
