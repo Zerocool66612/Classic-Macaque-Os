@@ -58,7 +58,7 @@ class SecondaryDisplays:
         # Keep the MDI wrapper alive, including its close/save logic.
         self.desktop.area.removeSubWindow(window)
         window.setParent(None)
-        window.setWindowFlags(Qt.Window)
+        window.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         window.winId()
         window.windowHandle().setScreen(screen)
         window.show()
