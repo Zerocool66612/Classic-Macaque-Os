@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.51.00'
+VERSION='0.51.01'
 
 from menu_compat import Menu as QMenu
 
@@ -983,7 +983,6 @@ if __name__=='__main__':
             action.setShortcut(QKeySequence('Ctrl+Alt+M'))
             action.triggered.connect(desktop.secondary_displays.move_active)
             desktop.addAction(action)
-            desktop.top_bar.help.addAction(action)
     else:desktop.show()
     if '--screenshot' in sys.argv:
         def capture():
