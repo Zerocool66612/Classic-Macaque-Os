@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.51.02'
+VERSION='0.51.03'
 
 from menu_compat import Menu as QMenu
 
@@ -51,9 +51,14 @@ class TitleBar(QWidget):
         menu.addSeparator();menu.addAction('Close',self.w.close);menu.exec(event.globalPos())
     def paintEvent(self,event):
         p=QPainter(self);p.fillRect(self.rect(),QColor(self.w.d.colors()['title']));p.setPen(QColor(self.w.d.colors()['stripe']))
-        if self.w.d.area.activeSubWindow()==self.w:
+        if self.w.d.area.activeSubWindow()==self.w or (self.w.isWindow() and self.w.isActiveWindow()):
             for y in range(5,27,3):p.drawLine(77,y,self.width()-7,y)
     def mousePressEvent(self,e):
+        if e.button()==Qt.LeftButton and self.w.isWindow() and self.w.windowType()==Qt.Window:
+            self.drag=None
+            handle=self.w.windowHandle()
+            if handle and not self.w.isMaximized():handle.startSystemMove()
+            return
         if e.button()==Qt.LeftButton:self.press_geometry=self.w.geometry();self.tab_dragged=False;self.drag=e.globalPosition().toPoint()-self.w.pos()
     def mouseMoveEvent(self,e):
         if self.drag is not None and e.buttons()&Qt.LeftButton and not self.w.isMaximized():
