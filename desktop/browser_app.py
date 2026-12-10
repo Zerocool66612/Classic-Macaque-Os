@@ -1,5 +1,6 @@
 """Embedded Qt WebEngine browser. Never disables Chromium's sandbox."""
 import os,re
+from urllib.parse import quote_plus
 from pathlib import Path
 from PySide6.QtCore import Qt,QUrl,QTimer
 from PySide6.QtWidgets import *
@@ -21,9 +22,10 @@ class Browser(QWidget):
     def __init__(self,d):
         super().__init__();self.d=d;self.profile=None;self.window=None;self.available=False;self.pages=[];self.downloads=[];self.download_rows=[];layout=QVBoxLayout(self);row=QHBoxLayout();layout.addLayout(row)
         for text,method in [('Back','back'),('Forward','forward'),('Reload','reload')]:b=QPushButton(text);b.clicked.connect(lambda checked=False,m=method:self.navigate_action(m));row.addWidget(b)
-        self.address=QLineEdit();self.address.setPlaceholderText('Website address…');self.address.returnPressed.connect(self.go);row.addWidget(self.address,1);go=QPushButton('Go');go.clicked.connect(self.go);row.addWidget(go);new=QPushButton('+');new.setToolTip('New tab');new.clicked.connect(lambda:self.new_tab());row.addWidget(new)
+        self.address=QLineEdit();self.address.setPlaceholderText('Search or enter website address…');self.address.returnPressed.connect(self.go);row.addWidget(self.address,1);go=QPushButton('Go');go.clicked.connect(self.go);row.addWidget(go);new=QPushButton('+');new.setToolTip('New tab');new.clicked.connect(lambda:self.new_tab());row.addWidget(new)
         self.tabs=QTabWidget();self.tabs.setTabsClosable(True);self.tabs.setMovable(True);self.tabs.tabCloseRequested.connect(self.close_tab);self.tabs.currentChanged.connect(self.current_changed);layout.addWidget(self.tabs,1);self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status);footer=QHBoxLayout();layout.addLayout(footer)
         for text,url in [('GIMP',HOME),('Flathub','https://flathub.org/'),('Qt documentation','https://doc.qt.io/')]:b=QPushButton(text);b.clicked.connect(lambda checked=False,u=url:self.load(u));footer.addWidget(b)
+        history=QPushButton('History');history.clicked.connect(self.history);footer.addWidget(history)
         bookmarks=QPushButton('Bookmarks');bookmarks.clicked.connect(self.bookmarks);footer.addWidget(bookmarks);add=QPushButton('Bookmark page');add.clicked.connect(self.bookmark);footer.addWidget(add);download=QPushButton('Downloads');download.clicked.connect(self.show_downloads);footer.addWidget(download)
         self.download_panel=QGroupBox('Web Downloads');self.download_layout=QVBoxLayout(self.download_panel);self.download_panel.hide();self.download_scroll=QScrollArea();self.download_scroll.setWidgetResizable(True);self.download_scroll.setMaximumHeight(200);self.download_scroll.setWidget(self.download_panel);self.download_scroll.hide();layout.addWidget(self.download_scroll)
         folder=QPushButton('Open Downloads folder');folder.clicked.connect(self.open_download_folder);self.download_layout.addWidget(folder)
@@ -47,7 +49,12 @@ class Browser(QWidget):
                 d.web_profile=profile
             self.profile=d.web_profile
             self.profile.downloadRequested.connect(self.request_download)
-            self.available=True;self.new_tab();self.status.setText('Ready · website logins and cookies are saved on this computer.')
+            self.available=True
+            for url in d.state.get('web_tabs',[])[:20]:
+                try:self.new_tab(url)
+                except ValueError:pass
+            if not self.tabs.count():self.new_tab()
+            self.status.setText('Ready · website logins and cookies are saved on this computer.')
         except (ImportError,RuntimeError,OSError) as ex:self.status.setText('WebEngine is unavailable: '+str(ex))
     def attach(self,window):self.window=window
     def new_tab(self,url=None):
@@ -73,7 +80,10 @@ class Browser(QWidget):
         if not self.available:return
         if not self.tabs.count():self.new_tab()
         self.tabs.currentWidget().load(url)
-    def go(self):self.load(self.address.text())
+    def go(self):
+        value=self.address.text().strip()
+        if value and '://' not in value and (' ' in value or '.' not in value):value='https://duckduckgo.com/?q='+quote_plus(value)
+        self.load(value)
     def navigate_action(self,method):
         if self.tabs.currentWidget():getattr(self.tabs.currentWidget(),method)()
     def url_changed(self,view,url):
@@ -81,7 +91,17 @@ class Browser(QWidget):
     def title_changed(self,view,title):
         index=self.tabs.indexOf(view)
         if index>=0:self.tabs.setTabText(index,(title or 'Web')[:24])
+    def history(self):
+        menu=QMenu(self)
+        for item in reversed(self.d.state.get('web_history',[])[-40:]):menu.addAction(item['title'],lambda checked=False,url=item['url']:self.load(url))
+        menu.addAction('Clear history',self.clear_history)
+        menu.exec(self.mapToGlobal(self.rect().center()))
+    def clear_history(self):
+        self.d.state['web_history']=[];self.d.persist()
     def loaded(self,view,ok):
+        if ok and view.url().scheme() in ('http','https'):
+            url=view.url().toString();items=self.d.state.get('web_history',[])
+            self.d.state['web_history']=([i for i in items if i['url']!=url]+[{'title':view.title() or view.url().host(),'url':url}])[-200:];self.d.persist()
         if view is self.tabs.currentWidget():self.status.setText('Loaded. Click a download link to save a file. Automatic popups are blocked.' if ok else 'Page could not load. Check the address, network and TLS certificate.')
     def current_changed(self,index):
         view=self.tabs.widget(index)
@@ -155,6 +175,7 @@ class Browser(QWidget):
         menu.exec(self.mapToGlobal(self.rect().center()))
     def can_close(self):
         if self.downloads and QMessageBox.question(self,'Downloads in progress','Close Macaque Web and cancel active downloads?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return False
+        self.d.state['web_tabs']=[self.tabs.widget(i).url().toString() for i in range(self.tabs.count()) if self.tabs.widget(i).url().scheme() in ('http','https')][:20];self.d.persist()
         for request in list(self.downloads):request.cancel()
         if self.profile:
             try:self.profile.downloadRequested.disconnect(self.request_download)
