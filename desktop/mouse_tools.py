@@ -192,6 +192,9 @@ class DesktopIcon(QToolButton):
     def mouseReleaseEvent(self,e):
         moved=self.moved;self.press=None
         if moved:
+            manager=getattr(self.d,'secondary_displays',None)
+            if manager and manager.move_icon_at(self,e.position().toPoint()):
+                self.setDown(False);self.moved=False;return
             if self.d.state.get('snap_icons',False):self.move(round(self.x()/20)*20,round(self.y()/20)*20)
             self.d.state.setdefault('icon_positions',{})[self.property('iconKey')]=[self.x(),self.y()];self.d.persist();self.setDown(False)
         else:
