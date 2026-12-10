@@ -9,11 +9,46 @@ from model import APP_NAMES
 class AppHub(QWidget):
     app_name='Applications'
     def __init__(self,d):
-        super().__init__();self.d=d;layout=QVBoxLayout(self);layout.addWidget(QLabel('Macaque Applications · creative apps: use run-creative.sh; switch with Alt+Tab.'));self.search=QLineEdit();self.search.setPlaceholderText('Find an application…');layout.addWidget(self.search);self.apps=QListWidget();self.apps.setViewMode(QListWidget.IconMode);self.apps.setIconSize(QSize(42,42));self.apps.setGridSize(QSize(155,88));self.apps.setResizeMode(QListWidget.Adjust);layout.addWidget(self.apps,1);self.search.textChanged.connect(self.refresh);self.apps.itemDoubleClicked.connect(lambda item:d.launch(item.text()));self.refresh()
+        super().__init__();self.d=d;layout=QVBoxLayout(self)
+        layout.addWidget(QLabel('Macaque Applications · built-in and installed Linux apps'))
+        self.search=QLineEdit();self.search.setPlaceholderText('Find an application…');layout.addWidget(self.search)
+        self.apps=QListWidget();self.apps.setViewMode(QListWidget.IconMode);self.apps.setIconSize(QSize(42,42));self.apps.setGridSize(QSize(155,88));self.apps.setResizeMode(QListWidget.Adjust);layout.addWidget(self.apps,1)
+        self.search.textChanged.connect(self.refresh);self.apps.itemDoubleClicked.connect(self.open_app)
+        self.apps.setContextMenuPolicy(Qt.CustomContextMenu);self.apps.customContextMenuRequested.connect(self.context)
+        row=QHBoxLayout();layout.addLayout(row)
+        for title,fn in [('Open',lambda:self.open_app(self.apps.currentItem())),('Create Desktop Shortcut',self.make_shortcut),('Refresh',self.refresh)]:
+            b=QPushButton(title);b.clicked.connect(fn);row.addWidget(b)
+        self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(15000);self.refresh()
     def refresh(self):
-        self.apps.clear()
+        from linux_apps import entries,app_icon
+        old=self.apps.currentItem();selected=(old.text(),old.data(Qt.UserRole)) if old else None
+        self.apps.clear();query=self.search.text().casefold()
         for name in APP_NAMES:
-            if self.search.text().casefold() in name.casefold():self.apps.addItem(QListWidgetItem(icon(app_kind(name)),name))
+            if query in name.casefold():self.apps.addItem(QListWidgetItem(icon(app_kind(name)),name))
+        for key,item in entries().items():
+            if query in item['name'].casefold():
+                row=QListWidgetItem(app_icon(item),item['name']);row.setData(Qt.UserRole,key);row.setToolTip('Installed Linux application');self.apps.addItem(row)
+        for i in range(self.apps.count()):
+            row=self.apps.item(i)
+            if selected==(row.text(),row.data(Qt.UserRole)):self.apps.setCurrentItem(row);break
+    def open_app(self,item):
+        if not item:return
+        from linux_apps import launch
+        key=item.data(Qt.UserRole)
+        if key:launch(self.d,key)
+        else:self.d.launch(item.text())
+    def make_shortcut(self):
+        from linux_apps import shortcut
+        item=self.apps.currentItem()
+        if item and item.data(Qt.UserRole):shortcut(self.d,item.data(Qt.UserRole))
+        else:self.d.error('Select an installed Linux application first.')
+    def context(self,pos):
+        item=self.apps.itemAt(pos)
+        if not item:return
+        self.apps.setCurrentItem(item);menu=QMenu(self)
+        menu.addAction('Open',lambda:self.open_app(item))
+        if item.data(Qt.UserRole):menu.addAction('Create Desktop Shortcut',self.make_shortcut)
+        menu.exec(self.apps.viewport().mapToGlobal(pos))
 
 class Sound(QWidget):
     app_name='Sound'
