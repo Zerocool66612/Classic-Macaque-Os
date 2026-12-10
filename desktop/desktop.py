@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.04'
+VERSION='0.52.05'
 
 from menu_compat import Menu as QMenu
 
@@ -390,42 +390,43 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         from PySide6.QtCore import QEvent,QRect
         from shiboken6 import isValid
         if not hasattr(self,'icons') or not isValid(self.area):return False
-        if hasattr(self,'area') and watched==self.area.viewport():
-
-            if (event.type()==QEvent.MouseButtonPress
-                    and event.button()==Qt.LeftButton
-                    and not event.modifiers() & (
-                        Qt.ControlModifier | Qt.ShiftModifier
-                    )):
-                child=self.area.viewport().childAt(
-                    event.position().toPoint()
-                )
-                if child is None:
-                    for button in self.icons+self.desktop_extras:
-                        if isValid(button):
-                            button.setChecked(False)
-                            button.update()
-
-            # QMdiArea handles viewport context events itself on some platforms.
-            # Route the background gesture directly, without touching child icons.
+        surfaces=[self.area.viewport()]+list(getattr(getattr(self,'secondary_displays',None),'surfaces',{}).values())
+        if watched in surfaces:
             if event.type()==QEvent.MouseButtonRelease and event.button()==Qt.RightButton:
-                self.selection_band.hide();self.selection_origin=None;self.desktop_context(event.position().toPoint());event.accept();return True
+                self.clear_desktop_selection_band()
+                self.desktop_context(event.position().toPoint(),surface=watched);event.accept();return True
             if event.type()==QEvent.ContextMenu:
                 from PySide6.QtGui import QContextMenuEvent
-                if event.reason()!=QContextMenuEvent.Mouse:self.desktop_context(event.pos())
+                if event.reason()!=QContextMenuEvent.Mouse:self.desktop_context(event.pos(),surface=watched)
                 event.accept();return True
             if event.type() in (QEvent.DragEnter,QEvent.DragMove) and paths_from(event.mimeData()):event.acceptProposedAction();return True
-            if event.type()==QEvent.Drop and paths_from(event.mimeData()):self.transfer_paths(paths_from(event.mimeData()),self.disk.root/'Desktop',bool(event.modifiers()&Qt.ControlModifier));event.acceptProposedAction();return True
+            if event.type()==QEvent.Drop and paths_from(event.mimeData()):
+                self.transfer_paths(paths_from(event.mimeData()),self.disk.root/'Desktop',bool(event.modifiers()&Qt.ControlModifier));event.acceptProposedAction();return True
             if event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
-                self.selection_origin=event.position().toPoint();self.selection_band.setGeometry(QRect(self.selection_origin,QSize()));self.selection_band.show()
-                if not event.modifiers()&Qt.ControlModifier:
-                    for b in self.icons+self.desktop_extras:b.setChecked(False)
+                self.clear_desktop_selection_band()
+                self.selection_surface=watched
+                # Screen geometry plus local pointer coordinates avoids relying on
+                # Wayland's unsupported global top-level window positions.
+                self.selection_origin=self.desktop_pointer(watched,event.position().toPoint())
+                self.selection_bands={}
+                self.selection_initial={b for b in self.icons+self.desktop_extras if b.isChecked()} if event.modifiers()&(Qt.ControlModifier|Qt.ShiftModifier) else set()
+                for b in self.icons+self.desktop_extras:b.setChecked(b in self.selection_initial)
+                for surface in surfaces:
+                    band=QRubberBand(QRubberBand.Rectangle,surface);self.selection_bands[surface]=band
                 return True
-            if event.type()==QEvent.MouseMove and self.selection_origin is not None:
-                rect=QRect(self.selection_origin,event.position().toPoint()).normalized();self.selection_band.setGeometry(rect)
-                for b in self.icons+self.desktop_extras:b.setChecked(rect.intersects(b.geometry()))
+            if event.type()==QEvent.MouseMove and self.selection_origin is not None and getattr(self,'selection_surface',None) is watched:
+                rect=QRect(self.selection_origin,self.desktop_pointer(watched,event.position().toPoint())).normalized()
+                for surface,band in self.selection_bands.items():
+                    origin=self.desktop_pointer(surface,QPoint())
+                    local=rect.translated(-origin).intersected(surface.rect())
+                    band.setGeometry(local);band.setVisible(not local.isEmpty())
+                origin=self.desktop_pointer(self.area.viewport(),QPoint())
+                for b in self.icons+self.desktop_extras:b.setChecked(b in self.selection_initial or rect.intersects(b.geometry().translated(origin)))
                 return True
-            if event.type()==QEvent.MouseButtonRelease and self.selection_origin is not None:self.selection_band.hide();self.selection_origin=None;return True
+            if event.type()==QEvent.MouseButtonRelease and self.selection_origin is not None:
+                self.clear_desktop_selection_band();return True
+            if event.type() in (QEvent.UngrabMouse,QEvent.Hide) and getattr(self,'selection_surface',None) is watched:
+                self.clear_desktop_selection_band()
         if watched in self.icons+self.desktop_extras and event.type()==QEvent.MouseButtonDblClick:
             
             if not self.state.get('single_click',False):watched.property('desktopCallback')()
@@ -433,6 +434,17 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             return True
         if watched in self.icons+self.desktop_extras and event.type()==QEvent.KeyPress and event.key() in (Qt.Key_Return,Qt.Key_Enter):watched.property('desktopCallback')();return True
         return super().eventFilter(watched,event)
+    def desktop_pointer(self,surface,pos):
+        handle=surface.window().windowHandle()
+        screen=handle.screen() if handle else QApplication.primaryScreen()
+        offset=surface.mapTo(surface.window(),QPoint())
+        return screen.geometry().topLeft()+offset+pos
+    def clear_desktop_selection_band(self):
+        self.selection_band.hide()
+        for band in getattr(self,'selection_bands',{}).values():
+            from shiboken6 import isValid
+            if isValid(band):band.hide();band.deleteLater()
+        self.selection_bands={};self.selection_origin=None;self.selection_surface=None
     def arrange_icons(self):
         viewport=self.area.viewport()
         for i,b in enumerate(self.icons):b.move(max(0,viewport.width()-140),max(10,viewport.height()-98) if i==len(self.icons)-1 else 15+i*98)
