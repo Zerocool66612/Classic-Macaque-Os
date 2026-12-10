@@ -22,6 +22,8 @@ with tempfile.TemporaryDirectory() as t:
  with patch.object(w.content,'can_close',return_value=False):w.close();assert w in tabs.records
  with patch.object(w.content,'can_close',return_value=True):w.close();QTest.qWait(20);assert w not in tabs.records
  d.switch_workspace(0);tabs.detach(other);assert tabs.bar.count()==0 and not tabs.bar.isVisible()
+ # Explicitly select the embedded drag gesture; the default is now Shift-click.
+ d.state['tab_gesture']='Drag to bottom (embedded mode)'
  # Drag a live title bar to the lower edge; dragging back out detaches.
  test=d.launch('Calculator');test.move(50,50);press=test.bar.rect().center();target=d.area.viewport().mapToGlobal(QPoint(300,d.area.viewport().height()-5));end=test.bar.mapFromGlobal(target)
  QTest.mousePress(test.bar,Qt.LeftButton,pos=press);QTest.mouseMove(test.bar,end,20);QTest.mouseRelease(test.bar,Qt.LeftButton,pos=end);assert test in tabs.records
