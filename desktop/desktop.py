@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.07'
+VERSION='0.52.08'
 
 from menu_compat import Menu as QMenu
 
@@ -57,7 +57,7 @@ class TitleBar(QWidget):
         if e.button()==Qt.LeftButton and self.w.isWindow() and self.w.windowType()==Qt.Window:
             self.drag=None
             handle=self.w.windowHandle()
-            if e.modifiers()&Qt.ShiftModifier:
+            if self.w.d.state.get('desktop_tabs_enabled',True) and self.w.d.state.get('tab_gesture','Shift-click title bar')=='Shift-click title bar' and e.modifiers()&Qt.ShiftModifier:
                 self.w.d.desktop_tabs.attach(self.w);return
             if handle and not self.w.isMaximized():handle.startSystemMove()
             return
@@ -74,9 +74,12 @@ class TitleBar(QWidget):
                 self.drag=None
                 self.w.d.secondary_displays.transfer(self.w,target)
                 return
-        if self.drag is not None and getattr(self,'tab_dragged',False) and self.w.d.area.viewport().mapFromGlobal(e.globalPosition().toPoint()).y()>=self.w.d.area.viewport().height()-28:self.w.d.desktop_tabs.attach(self.w,self.press_geometry)
+        if self.w.d.state.get('tab_gesture','Shift-click title bar')=='Drag to bottom (embedded mode)' and self.drag is not None and getattr(self,'tab_dragged',False) and self.w.d.area.viewport().mapFromGlobal(e.globalPosition().toPoint()).y()>=self.w.d.area.viewport().height()-28:self.w.d.desktop_tabs.attach(self.w,self.press_geometry)
         self.drag=None
-    def mouseDoubleClickEvent(self,e):self.w.zoom() if self.w.d.state.get('title_double')=='Zoom' else self.w.shade()
+    def mouseDoubleClickEvent(self,e):
+        if self.w.d.state.get('desktop_tabs_enabled',True) and self.w.d.state.get('tab_gesture')=='Double-click title bar':
+            self.w.d.desktop_tabs.attach(self.w);return
+        self.w.zoom() if self.w.d.state.get('title_double')=='Zoom' else self.w.shade()
 
 class Window(QMdiSubWindow):
     def __init__(self,d,title,content,size):
@@ -737,7 +740,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
     def special_menu(self):
         m=self.top_bar.special;m.clear();m.addAction('Empty Trash…',self.empty_trash);m.addAction('Manage Macaque Notes…',self.manage_stickies);m.addSeparator();m.addAction('Screen Saver Preview',self.screensaver);m.addAction('Restart Desktop…',self.restart);m.addAction('Quit Desktop',self.close)
     def window_menu(self,target=None):
-        m=target or self.top_bar.windows;m.clear();active=self.area.activeSubWindow();shade=m.addAction('Unroll Active Window' if active and active.shaded else 'Roll Up Active Window',lambda: self.area.activeSubWindow().shade() if self.area.activeSubWindow() else None);shade.setEnabled(active is not None);m.addAction('Cascade Windows',self.area.cascadeSubWindows);m.addAction('Tile Windows',self.area.tileSubWindows);spaces=m.addMenu('Workspaces');self.workspace_menu(spaces);m.addAction('Snap Active Left',lambda:self.snap_window('left'));m.addAction('Snap Active Right',lambda:self.snap_window('right'));m.addAction('Show / Restore Desktop',self.show_desktop);m.addAction('Tab Active Window to Desktop',lambda:self.desktop_tabs.attach(self.area.activeSubWindow()) if self.area.activeSubWindow() and not self.area.native else None);m.addSeparator()
+        m=target or self.top_bar.windows;m.clear();active=self.area.activeSubWindow();shade=m.addAction('Unroll Active Window' if active and active.shaded else 'Roll Up Active Window',lambda: self.area.activeSubWindow().shade() if self.area.activeSubWindow() else None);shade.setEnabled(active is not None);m.addAction('Cascade Windows',self.area.cascadeSubWindows);m.addAction('Tile Windows',self.area.tileSubWindows);spaces=m.addMenu('Workspaces');self.workspace_menu(spaces);m.addAction('Snap Active Left',lambda:self.snap_window('left'));m.addAction('Snap Active Right',lambda:self.snap_window('right'));m.addAction('Show / Restore Desktop',self.show_desktop);m.addAction('Tab Active Window to Desktop',lambda:self.desktop_tabs.attach(self.area.activeSubWindow()) if self.area.activeSubWindow() else None);m.addSeparator()
         for window in self.area.subWindowList():
             action=m.addAction(self.workspace_names()[window.property('workspace') or 0]+' / '+window.windowTitle(),lambda checked=False,w=window:self.activate_window(w));action.setCheckable(True);action.setChecked(window==self.area.activeSubWindow());action.setData(window)
     def save_active(self,save_as=False):
@@ -868,6 +871,32 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         login_layout.addWidget(lock_theme)
         login_layout.addWidget(QLabel('Choose the startup login theme directly on the login screen.'))
         login_layout.addStretch();tabs.addTab(login_panel,'Login & Lock')
+        management=QWidget();ml=QVBoxLayout(management)
+        for title,key in [('Enable desktop window tabs','desktop_tabs_enabled'),('Enable automatic software update checks','automatic_update_checks')]:
+            check=QCheckBox(title);check.setChecked(self.state.get(key,True))
+            def changed(value,k=key):
+                self.set_preference(k,value)
+                if k=='automatic_update_checks':self.top_bar.check_updates()
+                elif not value:
+                    for w in list(self.desktop_tabs.records):self.desktop_tabs.detach(w)
+            check.toggled.connect(changed);ml.addWidget(check)
+        ml.addWidget(QLabel('Create desktop tabs using'))
+        gesture=QComboBox();gesture.addItems(['Shift-click title bar','Double-click title bar','Right-click title bar menu','Drag to bottom (embedded mode)'])
+        gesture.setCurrentText(self.state.get('tab_gesture','Shift-click title bar'))
+        gesture.currentTextChanged.connect(lambda value:self.set_preference('tab_gesture',value));ml.addWidget(gesture)
+        note=QLabel('Native Wayland windows support double-click or the title bar menu without Shift. Drag-to-bottom is available only in embedded mode.');note.setWordWrap(True);ml.addWidget(note)
+        snapping=QCheckBox('Enable mouse edge snapping');snapping.setChecked(self.state.get('window_snapping',True))
+        def change_snapping(value):
+            try:
+                from input_settings import folder,atomic,render
+                atomic(folder()/'window-management.json',json.dumps({'snapping':value}))
+                if os.environ.get('MACAQUE_WAYLAND_SESSION')=='1':
+                    render();subprocess.run(['labwc','--reconfigure'],check=True,timeout=5)
+                self.set_preference('window_snapping',value)
+            except (OSError,subprocess.SubprocessError,ValueError) as ex:
+                QMessageBox.warning(self,'Window snapping',str(ex))
+        snapping.toggled.connect(change_snapping);ml.addWidget(snapping)
+        ml.addStretch();tabs.addTab(management,'Window Management')
         return self.window('Appearance Manager',tabs,(740,650))
 
     def save_appearance_preset(self):
