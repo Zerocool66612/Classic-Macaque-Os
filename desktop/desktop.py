@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.51.01'
+VERSION='0.51.02'
 
 from menu_compat import Menu as QMenu
 
@@ -282,6 +282,13 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         if program=='loginctl':return self.launch('Battery & Power').content.lock()
         return self.text_window('Not available inside Macaque',program+' is not an included Macaque application.\n\nNo host program was launched.')
     def persist(self):
+        try:
+            theme=self.state.get('lock_theme','Match desktop')
+            resolved=self.state.get('mode','classic') if theme=='Match desktop' else theme.lower()
+            target=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'macaque'/'lock-theme'
+            target.parent.mkdir(parents=True,exist_ok=True)
+            tmp=target.with_suffix('.tmp');tmp.write_text(('dark' if resolved=='dark' else 'light')+'\n');tmp.replace(target)
+        except OSError:pass
         self.state.update({'stickies':self.stickies,'scraps':self.scraps,'recent':self.recent});Disk.write_json(self.state_path,self.state)
     def apply_mouse(self):
         QApplication.instance().setDoubleClickInterval(self.state.get('double_click_ms',400))
@@ -818,6 +825,14 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         save=QPushButton('Save Current Appearance…');save.clicked.connect(self.save_appearance_preset);preset_layout.addWidget(save)
         load=QPushButton('Import Appearance Preset…');load.clicked.connect(self.load_appearance_preset);preset_layout.addWidget(load)
         preset_layout.addStretch();tabs.addTab(presets,'Theme Presets')
+        login_panel=QWidget();login_layout=QVBoxLayout(login_panel)
+        login_layout.addWidget(QLabel('Wake / lock screen appearance'))
+        lock_theme=QComboBox();lock_theme.addItems(['Match desktop','Light','Dark'])
+        lock_theme.setCurrentText(self.state.get('lock_theme','Match desktop'))
+        lock_theme.currentTextChanged.connect(lambda value:self.change_appearance('lock_theme',value))
+        login_layout.addWidget(lock_theme)
+        login_layout.addWidget(QLabel('Choose the startup login theme directly on the login screen.'))
+        login_layout.addStretch();tabs.addTab(login_panel,'Login & Lock')
         return self.window('Appearance Manager',tabs,(740,650))
 
     def save_appearance_preset(self):
