@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.03'
+VERSION='0.52.04'
 
 from menu_compat import Menu as QMenu
 
@@ -473,8 +473,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         def eject():
             panel=self.launch('USB Drives').content;panel.eject_volume(volume)
         menu.addAction('Safely Eject…',eject);menu.addAction('Drive Controls…',lambda:self.launch('USB Drives'));menu.exec(button.mapToGlobal(pos))
-    def desktop_context(self,pos):
-        menu=self.file_context_menu([],self.disk.root/'Desktop');menu.addSeparator();menu.addAction('New Sticky',lambda:self.launch('Macaque Notes'));menu.addAction('Clean Up Desktop',self.clean_up_icons);menu.addAction('Refresh',self.refresh_desktop);menu.addSeparator();menu.addAction('Wallpapers…',lambda:self.launch('Wallpapers'));menu.addAction('Appearance…',self.appearance);menu.addAction('Mouse…',lambda:self.launch('Mouse'));menu.addAction('Setup Assistant…',lambda:self.launch('Setup Assistant'));menu.addAction('Accessibility…',lambda:self.launch('Accessibility'));menu.addAction('Software Center…',lambda:self.launch('Software Center'));menu.addAction('Lock & Sleep…',lambda:self.launch('Lock & Sleep'));menu.addAction('Settings…',self.settings);menu.exec(self.area.viewport().mapToGlobal(pos))
+    def desktop_context(self,pos,surface=None):
+        menu=self.file_context_menu([],self.disk.root/'Desktop');menu.addSeparator();menu.addAction('New Sticky',lambda:self.launch('Macaque Notes'));menu.addAction('Clean Up Desktop',self.clean_up_icons);menu.addAction('Refresh',self.refresh_desktop);menu.addSeparator();menu.addAction('Wallpapers…',lambda:self.launch('Wallpapers'));menu.addAction('Appearance…',self.appearance);menu.addAction('Mouse…',lambda:self.launch('Mouse'));menu.addAction('Setup Assistant…',lambda:self.launch('Setup Assistant'));menu.addAction('Accessibility…',lambda:self.launch('Accessibility'));menu.addAction('Software Center…',lambda:self.launch('Software Center'));menu.addAction('Lock & Sleep…',lambda:self.launch('Lock & Sleep'));menu.addAction('Settings…',self.settings);menu.exec((surface if surface is not None else self.area.viewport()).mapToGlobal(pos))
     def clean_up_icons(self):self.state['icon_positions']={};self.persist();self.arrange_icons()
     def new_desktop_folder(self):
         name,ok=QInputDialog.getText(self,'New Desktop Folder','Name:',text='untitled folder')
