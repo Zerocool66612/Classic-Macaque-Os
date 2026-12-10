@@ -22,7 +22,7 @@ class Browser(QWidget):
         super().__init__();self.d=d;self.profile=None;self.window=None;self.available=False;self.pages=[];self.downloads=[];self.download_rows=[];layout=QVBoxLayout(self);row=QHBoxLayout();layout.addLayout(row)
         for text,method in [('Back','back'),('Forward','forward'),('Reload','reload')]:b=QPushButton(text);b.clicked.connect(lambda checked=False,m=method:self.navigate_action(m));row.addWidget(b)
         self.address=QLineEdit();self.address.setPlaceholderText('Website address…');self.address.returnPressed.connect(self.go);row.addWidget(self.address,1);go=QPushButton('Go');go.clicked.connect(self.go);row.addWidget(go);new=QPushButton('+');new.setToolTip('New tab');new.clicked.connect(lambda:self.new_tab());row.addWidget(new)
-        self.tabs=QTabWidget();self.tabs.setTabsClosable(True);self.tabs.tabCloseRequested.connect(self.close_tab);self.tabs.currentChanged.connect(self.current_changed);layout.addWidget(self.tabs,1);self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status);footer=QHBoxLayout();layout.addLayout(footer)
+        self.tabs=QTabWidget();self.tabs.setTabsClosable(True);self.tabs.setMovable(True);self.tabs.tabCloseRequested.connect(self.close_tab);self.tabs.currentChanged.connect(self.current_changed);layout.addWidget(self.tabs,1);self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status);footer=QHBoxLayout();layout.addLayout(footer)
         for text,url in [('GIMP',HOME),('Flathub','https://flathub.org/'),('Qt documentation','https://doc.qt.io/')]:b=QPushButton(text);b.clicked.connect(lambda checked=False,u=url:self.load(u));footer.addWidget(b)
         bookmarks=QPushButton('Bookmarks');bookmarks.clicked.connect(self.bookmarks);footer.addWidget(bookmarks);add=QPushButton('Bookmark page');add.clicked.connect(self.bookmark);footer.addWidget(add);download=QPushButton('Downloads');download.clicked.connect(self.show_downloads);footer.addWidget(download)
         self.download_panel=QGroupBox('Web Downloads');self.download_layout=QVBoxLayout(self.download_panel);self.download_panel.hide();self.download_scroll=QScrollArea();self.download_scroll.setWidgetResizable(True);self.download_scroll.setMaximumHeight(200);self.download_scroll.setWidget(self.download_panel);self.download_scroll.hide();layout.addWidget(self.download_scroll)
@@ -34,8 +34,21 @@ class Browser(QWidget):
             from PySide6.QtWebEngineCore import QWebEngineProfile,QWebEnginePage,QWebEngineSettings
             from PySide6.QtWebEngineWidgets import QWebEngineView
             self.View=QWebEngineView;self.Page=QWebEnginePage
-            self.profile=QWebEngineProfile(d);self.profile.downloadRequested.connect(self.request_download);self.available=True;self.new_tab();self.status.setText('Ready · browsing sessions are temporary; saved bookmarks and downloads persist.')
-        except (ImportError,RuntimeError) as ex:self.status.setText('WebEngine is unavailable: '+str(ex))
+            # A named profile persists cookies and local storage across restarts.
+            # Share one profile per desktop to avoid competing Chromium stores.
+            if not getattr(d,'web_profile',None):
+                root=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'macaque'/'web'
+                root.mkdir(parents=True,exist_ok=True,mode=0o700)
+                profile=QWebEngineProfile('MacaqueWeb',d)
+                profile.setPersistentStoragePath(str(root/'storage'))
+                profile.setCachePath(str(root/'cache'))
+                profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+                profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
+                d.web_profile=profile
+            self.profile=d.web_profile
+            self.profile.downloadRequested.connect(self.request_download)
+            self.available=True;self.new_tab();self.status.setText('Ready · website logins and cookies are saved on this computer.')
+        except (ImportError,RuntimeError,OSError) as ex:self.status.setText('WebEngine is unavailable: '+str(ex))
     def attach(self,window):self.window=window
     def new_tab(self,url=None):
         if not self.available:return
@@ -143,5 +156,8 @@ class Browser(QWidget):
     def can_close(self):
         if self.downloads and QMessageBox.question(self,'Downloads in progress','Close Macaque Web and cancel active downloads?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return False
         for request in list(self.downloads):request.cancel()
+        if self.profile:
+            try:self.profile.downloadRequested.disconnect(self.request_download)
+            except (RuntimeError,TypeError):pass
         while self.tabs.count():self.close_tab(0)
         return True
