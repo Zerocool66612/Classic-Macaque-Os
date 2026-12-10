@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.06'
+VERSION='0.52.07'
 
 from menu_compat import Menu as QMenu
 
@@ -45,7 +45,7 @@ class TitleBar(QWidget):
             for button in [self.control_buttons['Minimize'],self.control_buttons['Zoom'],self.shade_button,self.control_buttons['Close']]:layout.addWidget(button)
         self.update()
     def contextMenuEvent(self,event):
-        menu=QMenu(self);menu.addAction('Minimize',self.w.showMinimized);menu.addAction('Restore' if self.w.isMaximized() else 'Zoom',self.w.zoom);menu.addAction('Unshade' if self.w.shaded else 'Shade',self.w.shade);menu.addAction('Detach Desktop Tab' if self.w.property('desktop_tabbed') else 'Tab to Desktop',lambda:self.w.d.desktop_tabs.detach(self.w) if self.w.property('desktop_tabbed') else self.w.d.desktop_tabs.attach(self.w)).setEnabled(not self.w.d.area.native)
+        menu=QMenu(self);menu.addAction('Minimize',self.w.showMinimized);menu.addAction('Restore' if self.w.isMaximized() else 'Zoom',self.w.zoom);menu.addAction('Unshade' if self.w.shaded else 'Shade',self.w.shade);menu.addAction('Detach Desktop Tab' if self.w.property('desktop_tabbed') else 'Tab to Desktop',lambda:self.w.d.desktop_tabs.detach(self.w) if self.w.property('desktop_tabbed') else self.w.d.desktop_tabs.attach(self.w))
         spaces=menu.addMenu('Move to Workspace')
         for i,name in enumerate(self.w.d.workspace_names()):spaces.addAction(name,lambda checked=False,n=i:self.w.d.move_to_workspace(self.w,n))
         menu.addSeparator();menu.addAction('Close',self.w.close);menu.exec(event.globalPos())
@@ -57,6 +57,8 @@ class TitleBar(QWidget):
         if e.button()==Qt.LeftButton and self.w.isWindow() and self.w.windowType()==Qt.Window:
             self.drag=None
             handle=self.w.windowHandle()
+            if e.modifiers()&Qt.ShiftModifier:
+                self.w.d.desktop_tabs.attach(self.w);return
             if handle and not self.w.isMaximized():handle.startSystemMove()
             return
         if e.button()==Qt.LeftButton:self.press_geometry=self.w.geometry();self.tab_dragged=False;self.drag=e.globalPosition().toPoint()-self.w.pos()
@@ -392,6 +394,12 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         if not hasattr(self,'icons') or not isValid(self.area):return False
         surfaces=[self.area.viewport()]+list(getattr(getattr(self,'secondary_displays',None),'surfaces',{}).values())
         if watched in surfaces:
+            if event.type() in (QEvent.DragEnter,QEvent.DragMove,QEvent.Drop) and event.mimeData().hasFormat('application/x-macaque-desktop-icon'):
+                manager=getattr(self,'secondary_displays',None)
+                if manager:
+                    if event.type()!=QEvent.Drop or manager.drop_icon(bytes(event.mimeData().data('application/x-macaque-desktop-icon')).decode(),watched,event.position().toPoint()):
+                        event.acceptProposedAction();return True
+                event.ignore();return True
             if event.type()==QEvent.MouseButtonRelease and event.button()==Qt.RightButton:
                 self.clear_desktop_selection_band()
                 self.desktop_context(event.position().toPoint(),surface=watched);event.accept();return True
