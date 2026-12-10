@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.05'
+VERSION='0.52.06'
 
 from menu_compat import Menu as QMenu
 
@@ -421,7 +421,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
                     local=rect.translated(-origin).intersected(surface.rect())
                     band.setGeometry(local);band.setVisible(not local.isEmpty())
                 origin=self.desktop_pointer(self.area.viewport(),QPoint())
-                for b in self.icons+self.desktop_extras:b.setChecked(b in self.selection_initial or rect.intersects(b.geometry().translated(origin)))
+                for b in self.icons+self.desktop_extras:b.setChecked(b in self.selection_initial or rect.intersects(b.geometry().translated(self.desktop_pointer(b.parentWidget(),QPoint()))))
                 return True
             if event.type()==QEvent.MouseButtonRelease and self.selection_origin is not None:
                 self.clear_desktop_selection_band();return True
@@ -449,10 +449,12 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         viewport=self.area.viewport()
         for i,b in enumerate(self.icons):b.move(max(0,viewport.width()-140),max(10,viewport.height()-98) if i==len(self.icons)-1 else 15+i*98)
         for i,b in enumerate(self.desktop_extras):b.move(15+(i//6)*130,15+(i%6)*98)
+        manager=getattr(self,'secondary_displays',None)
+        if manager:manager.restore_icons()
         positions=self.state.get('icon_positions',{})
         for b in self.icons+self.desktop_extras:
             pos=positions.get(b.property('iconKey'))
-            if pos:b.move(max(0,min(viewport.width()-b.width(),pos[0])),max(0,min(viewport.height()-b.height(),pos[1])))
+            if pos:b.move(max(0,min(b.parentWidget().width()-b.width(),pos[0])),max(0,min(b.parentWidget().height()-b.height(),pos[1])))
     def resizeEvent(self,e):
         super().resizeEvent(e)
         if hasattr(self,'area'):QTimer.singleShot(0,self.arrange_icons);QTimer.singleShot(0,self.update_wallpaper)
@@ -487,7 +489,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         menu.addAction('Safely Eject…',eject);menu.addAction('Drive Controls…',lambda:self.launch('USB Drives'));menu.exec(button.mapToGlobal(pos))
     def desktop_context(self,pos,surface=None):
         menu=self.file_context_menu([],self.disk.root/'Desktop');menu.addSeparator();menu.addAction('New Sticky',lambda:self.launch('Macaque Notes'));menu.addAction('Clean Up Desktop',self.clean_up_icons);menu.addAction('Refresh',self.refresh_desktop);menu.addSeparator();menu.addAction('Wallpapers…',lambda:self.launch('Wallpapers'));menu.addAction('Appearance…',self.appearance);menu.addAction('Mouse…',lambda:self.launch('Mouse'));menu.addAction('Setup Assistant…',lambda:self.launch('Setup Assistant'));menu.addAction('Accessibility…',lambda:self.launch('Accessibility'));menu.addAction('Software Center…',lambda:self.launch('Software Center'));menu.addAction('Lock & Sleep…',lambda:self.launch('Lock & Sleep'));menu.addAction('Settings…',self.settings);menu.exec((surface if surface is not None else self.area.viewport()).mapToGlobal(pos))
-    def clean_up_icons(self):self.state['icon_positions']={};self.persist();self.arrange_icons()
+    def clean_up_icons(self):self.state['icon_positions']={};self.state['icon_monitors']={};manager=getattr(self,'secondary_displays',None);manager.restore_icons() if manager else None;self.persist();self.arrange_icons()
     def new_desktop_folder(self):
         name,ok=QInputDialog.getText(self,'New Desktop Folder','Name:',text='untitled folder')
         if ok:self.operation(lambda:self.disk.new_folder(self.disk.root/'Desktop',name))
