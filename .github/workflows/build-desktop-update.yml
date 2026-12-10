@@ -1,4 +1,4 @@
-name: Build Macaque Classic 0.52.07 desktop update
+name: Build Macaque Classic 0.52.08 desktop update
 on:
   workflow_dispatch:
   push:
@@ -44,35 +44,35 @@ jobs:
         run: python3 build-desktop-deb.py --output packages
       - name: Inspect package and checksum
         run: |
-          dpkg-deb --info packages/macaque-classic_0.52.07_amd64.deb
+          dpkg-deb --info packages/macaque-classic_0.52.08_amd64.deb
           cd packages
-          sha256sum -c macaque-classic_0.52.07_amd64.deb.sha256
+          sha256sum -c macaque-classic_0.52.08_amd64.deb.sha256
       - name: Save downloadable release candidate
         uses: actions/upload-artifact@v4
         with:
-          name: macaque-classic-0.52.07-release-candidate
+          name: macaque-classic-0.52.08-release-candidate
           path: |
-            packages/macaque-classic_0.52.07_amd64.deb
-            packages/macaque-classic_0.52.07_amd64.deb.sha256
+            packages/macaque-classic_0.52.08_amd64.deb
+            packages/macaque-classic_0.52.08_amd64.deb.sha256
 
       - name: Publish separately tagged experimental preview after automated checks
         if: github.event_name == 'push' && github.ref == 'refs/heads/development/0.51.00'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag=v0.52.07-desktop-preview
-          notes='Experimental 0.52.07 preview: improved System Profiler, GPU diagnostics and independent Control Strip theme persistence. Physical hardware validation pending.'
+          tag=v0.52.08-desktop-preview
+          notes='Experimental 0.52.08 preview: Window Management preferences and automatic top bar update indicator. Physical hardware validation pending.'
           publish() {
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" \
-              packages/macaque-classic_0.52.07_amd64.deb \
-              packages/macaque-classic_0.52.07_amd64.deb.sha256 --clobber
-            gh release edit "$tag" --prerelease --title 'Macaque Classic 0.52.07 Desktop Update' --notes "$notes"
+              packages/macaque-classic_0.52.08_amd64.deb \
+              packages/macaque-classic_0.52.08_amd64.deb.sha256 --clobber || return 1
+            gh release edit "$tag" --prerelease --title 'Macaque Classic 0.52.08 Desktop Update' --notes "$notes"
           else
             gh release create "$tag" \
-              packages/macaque-classic_0.52.07_amd64.deb \
-              packages/macaque-classic_0.52.07_amd64.deb.sha256 \
-              --title 'Macaque Classic 0.52.07 Desktop Update' --notes "$notes" --prerelease --target "$GITHUB_SHA"
+              packages/macaque-classic_0.52.08_amd64.deb \
+              packages/macaque-classic_0.52.08_amd64.deb.sha256 \
+              --title 'Macaque Classic 0.52.08 Desktop Update' --notes "$notes" --prerelease --target "$GITHUB_SHA"
           fi
           }
           for attempt in 1 2 3 4; do
