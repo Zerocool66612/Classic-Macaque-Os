@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.09'
+VERSION='0.52.10'
 
 from menu_compat import Menu as QMenu
 
@@ -479,6 +479,11 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         from classic_files import metadata,is_alias,LABELS
         for button in self.desktop_extras:
             path=Path(button.property('filePath'));data=metadata(self,path)
+            from linux_apps import SUFFIX,shortcut_entry,app_icon
+            if path.suffix==SUFFIX:
+                entry=shortcut_entry(path)
+                button.setText('↗ '+(entry['name'] if entry else path.stem))
+                if entry:button.setIcon(app_icon(entry))
             if is_alias(path):button.setText('↗ '+path.stem)
             if data.get('icon'):
                 from PySide6.QtGui import QIcon
@@ -532,6 +537,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         restore(view);return w
     def open_item(self,path):
         path=Path(path)
+        from linux_apps import SUFFIX,open_shortcut
+        if path.suffix==SUFFIX:return open_shortcut(self,path)
         from classic_files import is_alias,resolve_alias
         if is_alias(path):
             try:
@@ -544,6 +551,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
     def open_document(self,path):
         try:
             path=Path(path)
+            from linux_apps import SUFFIX,open_shortcut
+            if path.suffix==SUFFIX:return open_shortcut(self,path)
             from classic_files import is_alias,metadata
             if is_alias(path):return self.open_item(path)
             if metadata(self,path).get('stationery'):
@@ -693,6 +702,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         menu=self.top_bar.system;menu.clear();menu.addAction('About This Computer',self.about);menu.addAction('Welcome Center…',lambda:self.launch('Welcome Center'));menu.addAction('Replay Welcome…',self.replay_welcome);menu.addSeparator()
         apps=menu.addMenu('Applications')
         for name in APP_NAMES:apps.addAction(icon(app_kind(name)),name,lambda checked=False,n=name:self.launch(n))
+        from linux_apps import populate_menu
+        populate_menu(self,apps)
         menu.addAction('Setup Assistant…',lambda:self.launch('Setup Assistant'));menu.addAction('Accessibility…',lambda:self.launch('Accessibility'));menu.addAction('Software Center…',lambda:self.launch('Software Center'));menu.addAction('Lock & Sleep…',lambda:self.launch('Lock & Sleep'));menu.addAction('Settings…',self.settings);menu.addAction('Backup & Recovery…',lambda:self.launch('Backup & Recovery'));menu.addAction('Notifications…',self.notifications);menu.addAction('Control Panels…',self.control_panels)
         recent=menu.addMenu('Recent Documents')
         for path in self.recent:
