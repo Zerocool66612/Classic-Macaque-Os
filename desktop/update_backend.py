@@ -52,6 +52,14 @@ if __name__=='__main__':
     try:
         p=json.loads(sys.stdin.read(32768));action=p['action']
         if action=='check':result={'releases':releases(json.loads(read_url(API,2*1024*1024)))}
+        elif action=='available':
+            from update_store import older,installed_version
+            current=installed_version() or p['current']
+            candidates=releases(json.loads(read_url(API,2*1024*1024)))
+            latest=current
+            for item in candidates:
+                if older(latest,item['version']):latest=item['version']
+            result={'version':latest if older(current,latest) else ''}
         elif action=='download':result=download(p['release'],p['folder'])
         elif action=='history':
             from update_store import status
