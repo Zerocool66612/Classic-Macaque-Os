@@ -79,6 +79,8 @@ class TopBar(QWidget):
         from model import APP_NAMES
         self.apps.clear();self.apps.addAction('All Applications…',lambda:self.d.launch('Applications'));self.apps.addSeparator()
         for name in APP_NAMES:self.apps.addAction(icon(app_kind(name)),name,lambda checked=False,n=name:self.d.launch(n))
+        from linux_apps import populate_menu
+        populate_menu(self.d,self.apps)
     def apply_theme(self):
         dark=self.d.state.get('mode','light')=='dark'
         accent=self.d.state.get('accent','#287f70');pad=4 if self.d.state.get('compact_bar',True) else 7
