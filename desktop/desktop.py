@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.51.04'
+VERSION='0.52.00'
 
 from menu_compat import Menu as QMenu
 
@@ -45,7 +45,7 @@ class TitleBar(QWidget):
             for button in [self.control_buttons['Minimize'],self.control_buttons['Zoom'],self.shade_button,self.control_buttons['Close']]:layout.addWidget(button)
         self.update()
     def contextMenuEvent(self,event):
-        menu=QMenu(self);menu.addAction('Minimize',self.w.showMinimized);menu.addAction('Restore' if self.w.isMaximized() else 'Zoom',self.w.zoom);menu.addAction('Unshade' if self.w.shaded else 'Shade',self.w.shade);menu.addAction('Detach Desktop Tab' if self.w.property('desktop_tabbed') else 'Tab to Desktop',lambda:self.w.d.desktop_tabs.detach(self.w) if self.w.property('desktop_tabbed') else self.w.d.desktop_tabs.attach(self.w))
+        menu=QMenu(self);menu.addAction('Minimize',self.w.showMinimized);menu.addAction('Restore' if self.w.isMaximized() else 'Zoom',self.w.zoom);menu.addAction('Unshade' if self.w.shaded else 'Shade',self.w.shade);menu.addAction('Detach Desktop Tab' if self.w.property('desktop_tabbed') else 'Tab to Desktop',lambda:self.w.d.desktop_tabs.detach(self.w) if self.w.property('desktop_tabbed') else self.w.d.desktop_tabs.attach(self.w)).setEnabled(not self.w.d.area.native)
         spaces=menu.addMenu('Move to Workspace')
         for i,name in enumerate(self.w.d.workspace_names()):spaces.addAction(name,lambda checked=False,n=i:self.w.d.move_to_workspace(self.w,n))
         menu.addSeparator();menu.addAction('Close',self.w.close);menu.exec(event.globalPos())
@@ -82,7 +82,7 @@ class Window(QMdiSubWindow):
         self.setProperty('workspace',d.workspace);self.setWindowFlags(Qt.SubWindow|Qt.FramelessWindowHint);self.setAttribute(Qt.WA_DeleteOnClose);self.setWindowTitle(title)
         panel=QWidget();panel.setObjectName('classicWindowFrame');layout=QVBoxLayout(panel);layout.setContentsMargins(2,2,2,2);layout.setSpacing(0)
         self.bar=TitleBar(self,title);layout.addWidget(self.bar);layout.addWidget(content,1);self.grip=QSizeGrip(panel);foot=QHBoxLayout();foot.setContentsMargins(0,0,0,0);foot.addStretch();foot.addWidget(self.grip);layout.addLayout(foot);self.setWidget(panel)
-        self.setMinimumSize(280,200);d.area.addSubWindow(self);self.resize(*size);self.show()
+        self.setMinimumSize(280,200);d.area.addSubWindow(self);self.resize(*size);self.show();d.area.setActiveSubWindow(self)
         if hasattr(content,'attach'):content.attach(self)
     def start_open_animation(self):
         from shiboken6 import isValid
@@ -102,7 +102,7 @@ class Window(QMdiSubWindow):
     def closeEvent(self,e):
         if hasattr(self.content,'can_close') and not self.content.can_close():e.ignore();return
         if hasattr(self.d,'desktop_tabs') and self in self.d.desktop_tabs.records:self.d.desktop_tabs.remove_deleted(self)
-        animate(self,False)
+        if not self.d.area.native:animate(self,False)
         self.d.play_sound('close');super().closeEvent(e)
 
 from window_motion import animate
@@ -136,7 +136,8 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         except (OSError,ValueError):self.state={}
         self.workspace=max(0,min(3,int(self.state.get('workspace',0))));self.app_support=AppSupport(self);self.state.setdefault('wallpaper','Lagoon');self.sound_theme=SoundTheme(self);self.apply_mouse()
         self.stickies=self.state.get('stickies',{'welcome':'Welcome to Macaque Classic!\n\nDouble-click desktop icons to explore.\nTry the Macaque menu for desktop apps.\n\nYour notes save automatically.'} if not self.state_path.exists() else {});self.scraps=self.state.get('scraps',[]);self.recent=[self.disk.migrated_path(path) for path in self.state.get('recent',[])]
-        self.container=QWidget();self.layout=QVBoxLayout(self.container);self.layout.setContentsMargins(0,0,0,0);self.layout.setSpacing(0);self.area=QMdiArea();self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.setCentralWidget(self.container)
+        self.container=QWidget();self.layout=QVBoxLayout(self.container);self.layout.setContentsMargins(0,0,0,0);self.layout.setSpacing(0);from native_windows import DesktopArea
+        self.area=DesktopArea();self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.setCentralWidget(self.container)
         self.area.viewport().setAcceptDrops(True);self.area.viewport().installEventFilter(self);self.selection_band=QRubberBand(QRubberBand.Rectangle,self.area.viewport());self.selection_origin=None
         self.top_bar=TopBar(self);self.layout.addWidget(self.top_bar);self.layout.addWidget(self.area,1);self.icons=[];self.desktop_extras=[];self.file_clipboard=None;self.native_strip=None;self.strip=None;self.quitting=False;self.saver=None
         self.apply_appearance();self.make_icons();self.refresh_desktop();self.area.viewport().setContextMenuPolicy(Qt.CustomContextMenu);self.area.viewport().customContextMenuRequested.connect(self.desktop_context);self.area.subWindowActivated.connect(self.active_changed);self.disk_changed.connect(self.refresh_desktop)
@@ -492,7 +493,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
     def window(self,title,content,size=(620,420)):
         window=Window(self,title,content,size);count=len(self.area.subWindowList());window.move(35+((count-1)%8)*27,35+((count-1)%7)*27)
         if self.state.get('center_windows',False):window.move(max(0,(self.area.viewport().width()-window.width())//2),max(0,(self.area.viewport().height()-window.height())//2))
-        QTimer.singleShot(0,window.start_open_animation)
+        if not self.area.native:QTimer.singleShot(0,window.start_open_animation)
         self.top_bar.refresh_status();self.play_sound('open')
         if self.strip:self.strip.raise_()
         return window
@@ -714,7 +715,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
     def special_menu(self):
         m=self.top_bar.special;m.clear();m.addAction('Empty Trash…',self.empty_trash);m.addAction('Manage Macaque Notes…',self.manage_stickies);m.addSeparator();m.addAction('Screen Saver Preview',self.screensaver);m.addAction('Restart Desktop…',self.restart);m.addAction('Quit Desktop',self.close)
     def window_menu(self,target=None):
-        m=target or self.top_bar.windows;m.clear();active=self.area.activeSubWindow();shade=m.addAction('Unroll Active Window' if active and active.shaded else 'Roll Up Active Window',lambda: self.area.activeSubWindow().shade() if self.area.activeSubWindow() else None);shade.setEnabled(active is not None);m.addAction('Cascade Windows',self.area.cascadeSubWindows);m.addAction('Tile Windows',self.area.tileSubWindows);spaces=m.addMenu('Workspaces');self.workspace_menu(spaces);m.addAction('Snap Active Left',lambda:self.snap_window('left'));m.addAction('Snap Active Right',lambda:self.snap_window('right'));m.addAction('Show / Restore Desktop',self.show_desktop);m.addAction('Tab Active Window to Desktop',lambda:self.desktop_tabs.attach(self.area.activeSubWindow()) if self.area.activeSubWindow() else None);m.addSeparator()
+        m=target or self.top_bar.windows;m.clear();active=self.area.activeSubWindow();shade=m.addAction('Unroll Active Window' if active and active.shaded else 'Roll Up Active Window',lambda: self.area.activeSubWindow().shade() if self.area.activeSubWindow() else None);shade.setEnabled(active is not None);m.addAction('Cascade Windows',self.area.cascadeSubWindows);m.addAction('Tile Windows',self.area.tileSubWindows);spaces=m.addMenu('Workspaces');self.workspace_menu(spaces);m.addAction('Snap Active Left',lambda:self.snap_window('left'));m.addAction('Snap Active Right',lambda:self.snap_window('right'));m.addAction('Show / Restore Desktop',self.show_desktop);m.addAction('Tab Active Window to Desktop',lambda:self.desktop_tabs.attach(self.area.activeSubWindow()) if self.area.activeSubWindow() and not self.area.native else None);m.addSeparator()
         for window in self.area.subWindowList():
             action=m.addAction(self.workspace_names()[window.property('workspace') or 0]+' / '+window.windowTitle(),lambda checked=False,w=window:self.activate_window(w));action.setCheckable(True);action.setChecked(window==self.area.activeSubWindow());action.setData(window)
     def save_active(self,save_as=False):
