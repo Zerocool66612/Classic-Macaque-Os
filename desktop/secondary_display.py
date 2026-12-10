@@ -1,7 +1,7 @@
 """Secondary Wayland surfaces; keep one shared desktop state."""
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QGuiApplication, QPalette, QBrush
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel, QMenu
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QToolButton, QLabel, QMenu
 
 class SecondaryDisplays:
     def __init__(self, desktop):
@@ -13,6 +13,9 @@ class SecondaryDisplays:
         app.screenRemoved.connect(self.schedule)
         app.primaryScreenChanged.connect(self.schedule)
         self.schedule()
+        self.sync_timer = QTimer(desktop)
+        self.sync_timer.timeout.connect(self.sync_surfaces)
+        self.sync_timer.start(1000)
 
     def schedule(self, *_):
         QTimer.singleShot(250, self.refresh)
@@ -35,19 +38,43 @@ class SecondaryDisplays:
             palette = panel.palette()
             palette.setBrush(QPalette.Window, self.desktop.area.background())
             panel.setPalette(palette)
-            layout = QVBoxLayout(panel)
-            layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-            for label, callback in [
-                ("Macaque HD", lambda: self.desktop.open_finder(self.desktop.disk.root)),
-                ("Applications", lambda: self.desktop.launch("Applications")),
-                ("Terminal", self.desktop.launch_terminal)]:
-                button = QPushButton(label)
-                button.clicked.connect(lambda checked=False, fn=callback, s=screen: self.open_on(fn, s))
-                layout.addWidget(button)
+            panel.icon_signature = None
+            panel.icons = []
             panel.winId()
             panel.windowHandle().setScreen(screen)
             panel.showFullScreen()
             self.surfaces[name] = panel
+        self.sync_surfaces()
+
+    def sync_surfaces(self):
+        sources = self.desktop.icons + self.desktop.desktop_extras
+        signature = tuple((b.text(), b.icon().cacheKey(), b.property("iconKey")) for b in sources)
+        for panel in self.surfaces.values():
+            palette = panel.palette()
+            palette.setBrush(QPalette.Window, self.desktop.area.background())
+            panel.setPalette(palette)
+            if panel.icon_signature == signature:
+                continue
+            panel.icon_signature = signature
+            for button in panel.icons:
+                button.hide()
+                button.deleteLater()
+            panel.icons = []
+            for i, source in enumerate(sources):
+                button = QToolButton(panel)
+                button.setText(source.text())
+                button.setIcon(source.icon())
+                button.setIconSize(QSize(48,48))
+                button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+                button.setFixedSize(128,86)
+                button.setStyleSheet(source.styleSheet())
+                callback = source.property("desktopCallback")
+                if callable(callback):
+                    button.clicked.connect(lambda checked=False, fn=callback, p=panel: self.open_on(fn,p.windowHandle().screen()))
+                rows = max(1,(panel.height()-24)//90)
+                button.move(max(0,panel.width()-140-(i//rows)*132),16+(i%rows)*90)
+                button.show()
+                panel.icons.append(button)
 
     def open_on(self, callback, screen):
         window = callback()
@@ -55,6 +82,14 @@ class SecondaryDisplays:
             window = self.desktop.area.activeSubWindow()
         if window is None or not hasattr(window, "content"):
             return
+        self.transfer(window, screen)
+
+    def transfer(self, window, screen):
+        if window is None or screen is None or window not in self.desktop.area.subWindowList():
+            return
+        if window.property('desktop_tabbed'):
+            self.desktop.desktop_tabs.detach(window,keep_geometry=True)
+        if window.isMaximized():window.showNormal()
         # Keep the MDI wrapper alive, including its close/save logic.
         self.desktop.area.removeSubWindow(window)
         window.setParent(None)
@@ -63,6 +98,11 @@ class SecondaryDisplays:
         window.windowHandle().setScreen(screen)
         window.show()
         self.detached.append(window)
+        window.destroyed.connect(lambda *_: self.prune())
+
+    def prune(self):
+        from shiboken6 import isValid
+        self.detached[:] = [w for w in self.detached if isValid(w)]
 
     def move_active(self):
         app = QGuiApplication.instance()
