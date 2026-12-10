@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.51.03'
+VERSION='0.51.04'
 
 from menu_compat import Menu as QMenu
 
@@ -65,6 +65,13 @@ class TitleBar(QWidget):
             if self.w.property('desktop_tabbed'):self.w.d.desktop_tabs.detach(self.w,keep_geometry=True)
             self.tab_dragged=True;pos=e.globalPosition().toPoint()-self.drag;pos.setY(max(0,pos.y()));pos.setX(max(20-self.w.width(),min(self.w.d.area.viewport().width()-30,pos.x())));self.w.move(pos)
     def mouseReleaseEvent(self,e):
+        if self.drag is not None and getattr(self,'tab_dragged',False) and hasattr(self.w.d,'secondary_displays'):
+            target=QApplication.screenAt(e.globalPosition().toPoint())
+            primary=self.w.d.windowHandle().screen()
+            if target is not None and target != primary:
+                self.drag=None
+                self.w.d.secondary_displays.transfer(self.w,target)
+                return
         if self.drag is not None and getattr(self,'tab_dragged',False) and self.w.d.area.viewport().mapFromGlobal(e.globalPosition().toPoint()).y()>=self.w.d.area.viewport().height()-28:self.w.d.desktop_tabs.attach(self.w,self.press_geometry)
         self.drag=None
     def mouseDoubleClickEvent(self,e):self.w.zoom() if self.w.d.state.get('title_double')=='Zoom' else self.w.shade()
@@ -973,7 +980,7 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
         if self.installer_busy():
             self.text_window('Installer running','Finish or cancel the installation wizard before ending the desktop session.');event.ignore();return
         if not self.quitting:
-            for window in self.area.subWindowList():
+            for window in self.area.subWindowList()+getattr(getattr(self,'secondary_displays',None),'detached',[]):
                 if hasattr(window.content,'can_close') and not window.content.can_close():event.ignore();return
         if not self.app_support.can_close():event.ignore();return
         if hasattr(self,'creative_apps') and not self.creative_apps.can_close():event.ignore();return
