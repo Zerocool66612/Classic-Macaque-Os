@@ -1,3 +1,16 @@
+## 0.52.11 — Native desktop and application integration preview
+
+- Native Wayland application windows, extended displays, cross-monitor window movement and edge snapping.
+- Shared desktop selection, context menus and movable desktop icons across outputs.
+- Desktop tabs with configurable gestures; native drag-to-bottom remains unavailable.
+- Persistent browser profile, cookies, history and tab restoration.
+- Light and dark login themes and lock-screen appearance settings.
+- Automatic update indicator, configurable checks and manual check status.
+- Installed Linux and Flatpak application discovery, icons, menus and desktop shortcuts.
+- Include libglib2.0-bin for gio application launching; Steam remains optional.
+- Improved local hardware and graphics diagnostics and independent Control Strip themes.
+- Physical hardware regression testing remains ongoing.
+
 ## 0.50.05
 
 - Initialize connected displays before desktop startup.
