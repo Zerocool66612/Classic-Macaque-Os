@@ -3,6 +3,14 @@ from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QGuiApplication, QPalette, QBrush
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QToolButton, QLabel, QMenu
 
+class SecondaryIcon(QToolButton):
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.open_callback()
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
 class SecondaryDisplays:
     def __init__(self, desktop):
         self.desktop = desktop
@@ -31,7 +39,7 @@ class SecondaryDisplays:
         for name, screen in wanted.items():
             if name in self.surfaces:
                 continue
-            panel = QWidget(None, Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint)
+            panel = QWidget(None, Qt.Window | Qt.FramelessWindowHint)
             panel.setWindowTitle("Macaque Secondary Desktop")
             panel.setAttribute(Qt.WA_DeleteOnClose)
             panel.setAutoFillBackground(True)
@@ -61,7 +69,9 @@ class SecondaryDisplays:
                 button.deleteLater()
             panel.icons = []
             for i, source in enumerate(sources):
-                button = QToolButton(panel)
+                button = SecondaryIcon(panel)
+                button.setCheckable(True)
+                button.clicked.connect(lambda checked=False,b=button,p=panel: self.select_icon(b,p))
                 button.setText(source.text())
                 button.setIcon(source.icon())
                 button.setIconSize(QSize(48,48))
@@ -70,11 +80,17 @@ class SecondaryDisplays:
                 button.setStyleSheet(source.styleSheet())
                 callback = source.property("desktopCallback")
                 if callable(callback):
-                    button.clicked.connect(lambda checked=False, fn=callback, p=panel: self.open_on(fn,p.windowHandle().screen()))
+                    button.open_callback = lambda fn=callback, p=panel: self.open_on(fn,p.windowHandle().screen())
+                else:
+                    button.open_callback = lambda: None
                 rows = max(1,(panel.height()-24)//90)
                 button.move(max(0,panel.width()-140-(i//rows)*132),16+(i%rows)*90)
                 button.show()
                 panel.icons.append(button)
+
+    def select_icon(self, button, panel):
+        for other in panel.icons:
+            other.setChecked(other is button)
 
     def open_on(self, callback, screen):
         window = callback()
@@ -82,9 +98,15 @@ class SecondaryDisplays:
             window = self.desktop.area.activeSubWindow()
         if window is None or not hasattr(window, "content"):
             return
+        if self.desktop.area.native:
+            window.raise_()
+            window.activateWindow()
+            return
         self.transfer(window, screen)
 
     def transfer(self, window, screen):
+        if self.desktop.area.native:
+            return
         if window is None or screen is None or window not in self.desktop.area.subWindowList():
             return
         if window.property('desktop_tabbed'):
