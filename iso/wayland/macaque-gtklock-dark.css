@@ -1,0 +1,6 @@
+window {background-color:#20242c;}
+#window-box {background:#353941;border:2px solid #646974;border-radius:8px;padding:26px;min-width:350px;}
+#clock-label {color:#eeeeee;font-size:23px;font-weight:bold;}
+#input-label,#user-label {color:#eeeeee;font-size:15px;}
+#input-field {background:#22252b;color:#eeeeee;border:1px solid #777;border-radius:5px;padding:10px;min-width:270px;}
+#error-label {color:#ff9999;}
