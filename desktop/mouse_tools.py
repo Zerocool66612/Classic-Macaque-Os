@@ -187,6 +187,13 @@ class DesktopIcon(QToolButton):
             # Shift-drag a desktop file to a Finder window or another destination.
             path=self.property('filePath')
             if path and e.modifiers()&Qt.ShiftModifier:file_drag(self,[Path(path)]);self.press=None;return
+            manager=getattr(self.d,'secondary_displays',None)
+            if manager:
+                mime=QMimeData();mime.setData('application/x-macaque-desktop-icon',str(self.property('iconKey')).encode())
+                drag=QDrag(self);drag.setMimeData(mime);drag.setPixmap(self.grab());drag.setHotSpot(self.press)
+                self.press=None;self.setDown(False)
+                drag.exec(Qt.MoveAction)
+                self.moved=False;return
             pos=self.pos()+e.position().toPoint()-self.press;self.move(max(0,min(self.parentWidget().width()-self.width(),pos.x())),max(0,min(self.parentWidget().height()-self.height(),pos.y())))
         else:super().mouseMoveEvent(e)
     def mouseReleaseEvent(self,e):
