@@ -33,14 +33,14 @@ class TopBar(QWidget):
         self.quick=QToolButton();self.quick.setText('Controls');self.quick.setToolTip('Sound, appearance, notifications and desktop controls');self.row.addWidget(self.quick);self.quick_menu=self.popup(self.quick,lambda menu:d.quick_settings(menu))
         self.battery=QToolButton();self.battery.setAccessibleName('Laptop battery status');self.row.addWidget(self.battery);self.battery.clicked.connect(lambda:d.launch('Battery & Power'));self.battery_timer=QTimer(self);self.battery_timer.timeout.connect(self.refresh_battery);self.battery_timer.start(10000);self.refresh_battery()
         self.update_notice=QToolButton();self.update_notice.setText('↑');self.update_notice.setStyleSheet('QToolButton {background:#2478c8;color:white;font-weight:bold;border-radius:4px;}');self.update_notice.hide();self.row.addWidget(self.update_notice);self.update_notice.clicked.connect(lambda:d.launch('Software Update'))
-        self.update_job=None;self.update_timer=QTimer(self);self.update_timer.timeout.connect(self.check_updates);self.update_timer.start(3600000);QTimer.singleShot(5000,self.check_updates)
+        self.update_job=None;self.update_timer=QTimer(self);self.update_timer.timeout.connect(self.check_updates);self.update_timer.start(60000*int(self.d.state.get('update_interval',60)));QTimer.singleShot(5000,self.check_updates)
         self.clock=QToolButton();self.clock.setToolTip('Calendar and timers');self.row.addWidget(self.clock);self.calendar_menu=self.popup(self.clock,lambda menu:d.clock_menu(menu))
         for key,kind in [('network','network'),('sound','sound'),('notifications','bell'),('capture','capture'),('desktop','display'),('settings','gear'),('session','power')]:
             self.controls[key].setIcon(icon(kind,22));self.controls[key].setIconSize(QSize(17,17));self.controls[key].setText('')
         self.row.removeWidget(self.switch);self.row.addWidget(self.switch);self.switch.setIcon(icon('apps',22));self.switch.setIconSize(QSize(17,17));self.switch.setToolButtonStyle(Qt.ToolButtonIconOnly);self.switch.setAccessibleName('Running Applications menu')
         self.apply_theme();QTimer.singleShot(0,self.update_layout)
-    def check_updates(self):
-        if not self.d.state.get('automatic_update_checks',True):
+    def check_updates(self,manual=False):
+        if not manual and not self.d.state.get('automatic_update_checks',True):
             self.update_notice.hide();return
         if self.update_job:return
         from system_tasks import Task
@@ -49,10 +49,15 @@ class TopBar(QWidget):
         self.update_job=Task(self,Task.helper('update_backend.py'),{'action':'available','current':VERSION},90000)
         def done(ok,output):
             self.update_job=None
-            if not ok:return
+            if not ok:
+                self.update_check_status='Check failed; try again later.';return
             try:version=json.loads(output).get('version','')
             except ValueError:return
-            self.update_notice.setVisible(bool(version) and self.d.state.get('automatic_update_checks',True))
+            from datetime import datetime
+            self.update_check_status='Last checked: '+datetime.now().strftime('%Y-%m-%d %H:%M')+(' · '+version+' available' if version else ' · Up to date')
+            self.d.state['last_update_check']=self.update_check_status
+            self.d.persist()
+            self.update_notice.setVisible(bool(version) and (manual or self.d.state.get('automatic_update_checks',True)))
             self.update_notice.setToolTip('Macaque Classic '+version+' available')
             self.update_notice.setAccessibleName('Software update available: '+version)
             self.update_layout()
