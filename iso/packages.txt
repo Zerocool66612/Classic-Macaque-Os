@@ -121,3 +121,6 @@ libglx-mesa0
 mesa-va-drivers
 mesa-vdpau-drivers
 xwayland
+
+# Linux application launcher
+libglib2.0-bin
