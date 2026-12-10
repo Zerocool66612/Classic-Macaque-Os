@@ -1,5 +1,5 @@
 """Secondary Wayland surfaces; keep one shared desktop state."""
-from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtCore import Qt, QTimer, QSize, QPoint
 from PySide6.QtGui import QGuiApplication, QPalette, QBrush
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QToolButton, QLabel, QMenu
 
@@ -52,7 +52,11 @@ class SecondaryDisplays:
         wanted = {s.name(): s for s in app.screens() if s != primary}
         for name in list(self.surfaces):
             if name not in wanted:
-                self.surfaces.pop(name).close()
+                panel=self.surfaces.pop(name)
+                for button in self.desktop.icons+self.desktop.desktop_extras:
+                    if button.parentWidget() is panel:
+                        button.setParent(self.desktop.area.viewport());button.show()
+                panel.close()
         for name, screen in wanted.items():
             if name in self.surfaces:
                 continue
@@ -77,16 +81,48 @@ class SecondaryDisplays:
         self.sync_surfaces()
 
     def sync_surfaces(self):
-        # Extended displays start empty; desktop icons belong to the primary surface.
         for panel in self.surfaces.values():
-            palette = panel.palette()
-            palette.setBrush(QPalette.Window, self.desktop.area.background())
+            palette=panel.palette()
+            palette.setBrush(QPalette.Window,self.desktop.area.background())
             panel.setPalette(palette)
-            for button in panel.icons:
-                button.hide()
-                button.deleteLater()
-            panel.icons = []
-            panel.icon_signature = None
+        self.restore_icons()
+
+    def icon_surfaces(self):
+        return [self.desktop.area.viewport()]+list(self.surfaces.values())
+
+    def surface_name(self,surface):
+        handle=surface.window().windowHandle()
+        return handle.screen().name() if handle and handle.screen() else ''
+
+    def restore_icons(self):
+        assignments=self.desktop.state.get('icon_monitors',{})
+        surfaces=self.icon_surfaces()
+        for button in self.desktop.icons+self.desktop.desktop_extras:
+            if button.press is not None:continue
+            target=next((s for s in surfaces if self.surface_name(s)==assignments.get(button.property('iconKey'))),surfaces[0])
+            if button.parentWidget() is not target:
+                button.setParent(target)
+                pos=self.desktop.state.get('icon_positions',{}).get(button.property('iconKey'),[15,15])
+                button.move(max(0,min(target.width()-button.width(),pos[0])),max(0,min(target.height()-button.height(),pos[1])))
+                button.show()
+
+    def move_icon_at(self,button,local):
+        source=button.parentWidget()
+        point=self.desktop.desktop_pointer(source,button.mapTo(source,local))
+        for target in self.icon_surfaces():
+            origin=self.desktop.desktop_pointer(target,QPoint())
+            pos=point-origin
+            if target.rect().contains(pos) and target is not source:
+                button.setParent(target)
+                x=max(0,min(target.width()-button.width(),pos.x()-button.width()//2))
+                y=max(0,min(target.height()-button.height(),pos.y()-button.height()//2))
+                button.move(x,y);button.show()
+                key=button.property('iconKey')
+                self.desktop.state.setdefault('icon_monitors',{})[key]=self.surface_name(target)
+                self.desktop.state.setdefault('icon_positions',{})[key]=[x,y]
+                self.desktop.persist()
+                return True
+        return False
 
     def icon_menu(self,button,pos):
         from pathlib import Path
