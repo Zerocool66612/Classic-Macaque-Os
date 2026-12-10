@@ -3,13 +3,30 @@ from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QGuiApplication, QPalette, QBrush
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QToolButton, QLabel, QMenu
 
-class SecondaryIcon(QToolButton):
+from mouse_tools import DesktopIcon
+
+class SecondaryIcon(DesktopIcon):
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.LeftButton:
-            self.open_callback()
+            if not self.d.state.get('single_click',False):
+                self.property('desktopCallback')()
+            else:
+                self.setProperty('suppressSingle',True)
             event.accept()
         else:
             super().mouseDoubleClickEvent(event)
+
+    def mouseReleaseEvent(self,event):
+        moved=self.moved
+        key=self.property('iconKey')
+        positions=self.d.state.setdefault('icon_positions',{})
+        old=positions.get(key)
+        super().mouseReleaseEvent(event)
+        if moved:
+            self.d.state.setdefault('secondary_icon_positions',{}).setdefault(self.parentWidget().windowHandle().screen().name(),{})[key]=[self.x(),self.y()]
+            if old is None:positions.pop(key,None)
+            else:positions[key]=old
+            self.d.persist()
 
 class SecondaryDisplays:
     def __init__(self, desktop):
@@ -69,9 +86,9 @@ class SecondaryDisplays:
                 button.deleteLater()
             panel.icons = []
             for i, source in enumerate(sources):
-                button = SecondaryIcon(panel)
-                button.setCheckable(True)
-                button.clicked.connect(lambda checked=False,b=button,p=panel: self.select_icon(b,p))
+                button = SecondaryIcon(self.desktop,panel)
+                for key in ('iconKey','filePath','dropTarget'):
+                    button.setProperty(key,source.property(key))
                 button.setText(source.text())
                 button.setIcon(source.icon())
                 button.setIconSize(QSize(48,48))
@@ -80,13 +97,27 @@ class SecondaryDisplays:
                 button.setStyleSheet(source.styleSheet())
                 callback = source.property("desktopCallback")
                 if callable(callback):
-                    button.open_callback = lambda fn=callback, p=panel: self.open_on(fn,p.windowHandle().screen())
+                    button.setProperty('desktopCallback',lambda fn=callback,p=panel: self.open_on(fn,p.windowHandle().screen()))
                 else:
-                    button.open_callback = lambda: None
+                    button.setProperty('desktopCallback',lambda: None)
                 rows = max(1,(panel.height()-24)//90)
                 button.move(max(0,panel.width()-140-(i//rows)*132),16+(i%rows)*90)
+                pos=self.desktop.state.get('secondary_icon_positions',{}).get(panel.windowHandle().screen().name(),{}).get(button.property('iconKey'))
+                if pos:button.move(max(0,min(panel.width()-button.width(),pos[0])),max(0,min(panel.height()-button.height(),pos[1])))
+                button.setContextMenuPolicy(Qt.CustomContextMenu)
+                button.customContextMenuRequested.connect(lambda pos,b=button: self.icon_menu(b,pos))
                 button.show()
                 panel.icons.append(button)
+
+    def icon_menu(self,button,pos):
+        from pathlib import Path
+        path=button.property('filePath')
+        if path:
+            self.desktop.file_context_menu([Path(path)],self.desktop.disk.root/'Desktop').exec(button.mapToGlobal(pos))
+        else:
+            menu=QMenu(button)
+            menu.addAction('Open',button.property('desktopCallback'))
+            menu.exec(button.mapToGlobal(pos))
 
     def select_icon(self, button, panel):
         for other in panel.icons:
