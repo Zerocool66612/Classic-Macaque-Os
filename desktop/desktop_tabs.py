@@ -51,7 +51,7 @@ class DesktopTabs(QObject):
         if i>=0:self.bar.removeTab(i)
         if isValid(w):
             w.setProperty('desktop_tabbed',False)
-            if not keep_geometry:w.setGeometry(record['geometry'])
+            if not keep_geometry and not self.d.area.native:w.setGeometry(record['geometry'])
             if w.property('workspace')==self.d.workspace:w.showNormal();w.raise_();self.d.area.setActiveSubWindow(w)
         self.layout();self.save()
     def layout(self):
@@ -77,7 +77,7 @@ class DesktopTabs(QObject):
             if not record['open']:continue
             if 'last_size' in record and w.size()!=record['last_size']:record['drawer_size']=w.size()
             size=record['drawer_size'];width=max(280,min(size.width(),viewport.width()));height_w=max(200,min(size.height(),max(200,y)))
-            i=self.index(w);tab=self.bar.tabRect(i);x=max(0,min(left+tab.left(),viewport.width()-width));w.setGeometry(x,max(0,y-height_w),width,height_w);record['last_size']=w.size()
+            i=self.index(w);tab=self.bar.tabRect(i);x=max(0,min(left+tab.left(),viewport.width()-width));w.resize(width,height_w) if self.d.area.native else w.setGeometry(x,max(0,y-height_w),width,height_w);record['last_size']=w.size()
         self.bar.raise_()
     def descriptor(self,w):
         """Only restore safe, known app windows and existing folders."""
