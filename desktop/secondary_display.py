@@ -58,8 +58,11 @@ class SecondaryDisplays:
                 continue
             panel = QWidget(None, Qt.Window | Qt.FramelessWindowHint)
             panel.setWindowTitle("Macaque Secondary Desktop")
-            panel.setContextMenuPolicy(Qt.CustomContextMenu)
-            panel.customContextMenuRequested.connect(lambda pos,p=panel: self.desktop.desktop_context(pos, surface=p))
+            panel.setAcceptDrops(True)
+            panel.installEventFilter(self.desktop)
+            panel.setFocusPolicy(Qt.StrongFocus)
+            for action in self.desktop.actions():
+                panel.addAction(action)
             panel.setAttribute(Qt.WA_DeleteOnClose)
             panel.setAutoFillBackground(True)
             palette = panel.palette()
