@@ -72,42 +72,16 @@ class SecondaryDisplays:
         self.sync_surfaces()
 
     def sync_surfaces(self):
-        sources = self.desktop.icons + self.desktop.desktop_extras
-        signature = tuple((b.text(), b.icon().cacheKey(), b.property("iconKey")) for b in sources)
+        # Extended displays start empty; desktop icons belong to the primary surface.
         for panel in self.surfaces.values():
             palette = panel.palette()
             palette.setBrush(QPalette.Window, self.desktop.area.background())
             panel.setPalette(palette)
-            if panel.icon_signature == signature:
-                continue
-            panel.icon_signature = signature
             for button in panel.icons:
                 button.hide()
                 button.deleteLater()
             panel.icons = []
-            for i, source in enumerate(sources):
-                button = SecondaryIcon(self.desktop,panel)
-                for key in ('iconKey','filePath','dropTarget'):
-                    button.setProperty(key,source.property(key))
-                button.setText(source.text())
-                button.setIcon(source.icon())
-                button.setIconSize(QSize(48,48))
-                button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-                button.setFixedSize(128,86)
-                button.setStyleSheet(source.styleSheet())
-                callback = source.property("desktopCallback")
-                if callable(callback):
-                    button.setProperty('desktopCallback',lambda fn=callback,p=panel: self.open_on(fn,p.windowHandle().screen()))
-                else:
-                    button.setProperty('desktopCallback',lambda: None)
-                rows = max(1,(panel.height()-24)//90)
-                button.move(max(0,panel.width()-140-(i//rows)*132),16+(i%rows)*90)
-                pos=self.desktop.state.get('secondary_icon_positions',{}).get(panel.windowHandle().screen().name(),{}).get(button.property('iconKey'))
-                if pos:button.move(max(0,min(panel.width()-button.width(),pos[0])),max(0,min(panel.height()-button.height(),pos[1])))
-                button.setContextMenuPolicy(Qt.CustomContextMenu)
-                button.customContextMenuRequested.connect(lambda pos,b=button: self.icon_menu(b,pos))
-                button.show()
-                panel.icons.append(button)
+            panel.icon_signature = None
 
     def icon_menu(self,button,pos):
         from pathlib import Path
