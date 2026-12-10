@@ -154,6 +154,11 @@ class Login(QWidget):
         holder.addStretch()
         outer.addLayout(holder)
         outer.addStretch(1)
+        theme = QComboBox()
+        theme.addItems(["Light", "Dark"])
+        theme.setCurrentText(login_theme())
+        theme.currentTextChanged.connect(set_login_theme)
+        content.addWidget(theme)
         self.password.setFocus()
 
     def show_other(self):
@@ -187,10 +192,40 @@ class Login(QWidget):
             QApplication.restoreOverrideCursor()
 
 
+THEME_FILE = Path.home() / ".config/macaque/login-theme"
+
+def login_theme():
+    try:
+        return "Dark" if THEME_FILE.read_text().strip() == "Dark" else "Light"
+    except OSError:
+        return "Light"
+
+def set_login_theme(mode):
+    QApplication.instance().setStyleSheet(LIGHT_STYLE if mode != "Dark" else DARK_STYLE)
+    try:
+        THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
+        THEME_FILE.write_text(mode)
+    except OSError:
+        pass
+
+DARK_STYLE = """
+QWidget#login {background:#20242c;color:#eee;}
+QFrame#card {background:#353941;border:2px solid #646974;border-radius:8px;padding:20px;}
+QLabel {color:#eee;}
+QLabel#heading {font-size:22px;font-weight:bold;}
+QLabel#avatar {font-size:48px;color:#9aafc5;}
+QLineEdit,QComboBox {background:#22252b;color:#eee;padding:9px;border:1px solid #777;border-radius:5px;font-size:15px;}
+QComboBox QAbstractItemView {background:#353941;color:#eee;}
+QPushButton {background:#454a54;color:#eee;border:1px solid #777;border-radius:5px;padding:9px;}
+QPushButton#submit {background:#47678e;font-weight:bold;}
+QLabel#error {color:#ff9999;}
+"""
+
 def main():
     os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     app = QApplication(sys.argv)
-    app.setStyleSheet("""
+    global LIGHT_STYLE
+    LIGHT_STYLE = """
         QWidget#login {background-color: #7895a9; color: #20242a;}
         QFrame#card {background: #ececec; border: 2px solid #454545;
                      border-radius: 8px; padding: 20px;}
@@ -203,7 +238,8 @@ def main():
         QPushButton#submit {background: #b9d8ef; font-weight: bold;}
         QPushButton#other {border: none; background: transparent; color: #30587a;}
         QLabel#error {color: #9b2020;}
-    """)
+    """
+    set_login_theme(login_theme())
     w = Login()
     w.showFullScreen()
     return app.exec()
