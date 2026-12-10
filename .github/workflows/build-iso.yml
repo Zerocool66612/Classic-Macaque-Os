@@ -3,7 +3,7 @@ name: Build Macaque Classic installer ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, development/0.51.00]
     paths:
       - '.github/workflows/build-iso.yml'
       - 'desktop/**'
