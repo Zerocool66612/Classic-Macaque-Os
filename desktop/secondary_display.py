@@ -106,6 +106,17 @@ class SecondaryDisplays:
                 button.move(max(0,min(target.width()-button.width(),pos[0])),max(0,min(target.height()-button.height(),pos[1])))
                 button.show()
 
+    def drop_icon(self,key,target,pos):
+        button=next((b for b in self.desktop.icons+self.desktop.desktop_extras if str(b.property('iconKey'))==key),None)
+        if button is None:return False
+        button.setParent(target)
+        x=max(0,min(target.width()-button.width(),pos.x()-button.width()//2))
+        y=max(0,min(target.height()-button.height(),pos.y()-button.height()//2))
+        button.move(x,y);button.show()
+        self.desktop.state.setdefault('icon_monitors',{})[key]=self.surface_name(target)
+        self.desktop.state.setdefault('icon_positions',{})[key]=[x,y]
+        self.desktop.persist();return True
+
     def move_icon_at(self,button,local):
         source=button.parentWidget()
         point=self.desktop.desktop_pointer(source,button.mapTo(source,local))
