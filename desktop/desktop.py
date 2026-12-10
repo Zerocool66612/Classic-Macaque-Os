@@ -20,7 +20,7 @@ from extras import Tasks,Clockwork,Paint,ArchiveViewer,Characters,MediaPlayer
 from wallpapers import Wallpapers,render as render_wallpaper,NAMES as WALLPAPERS
 from mouse_tools import DesktopIcon,MousePreferences,paths_from
 from system_apps import AppHub,Sound,Network,Storage,Monitor,Display,ImageViewer,EmbeddedDialog
-VERSION='0.52.08'
+VERSION='0.52.09'
 
 from menu_compat import Menu as QMenu
 
@@ -896,6 +896,16 @@ class Desktop(InstallerSupport,ContextActions,WorkspaceFeatures,ModernFeatures,Q
             except (OSError,subprocess.SubprocessError,ValueError) as ex:
                 QMessageBox.warning(self,'Window snapping',str(ex))
         snapping.toggled.connect(change_snapping);ml.addWidget(snapping)
+        ml.addWidget(QLabel('Automatic update check interval'))
+        interval=QComboBox()
+        for minutes in (5,15,30,60,180,360):interval.addItem(str(minutes)+' minutes',minutes)
+        interval.setCurrentIndex(max(0,interval.findData(self.state.get('update_interval',60))))
+        def change_interval(index):
+            minutes=interval.itemData(index);self.set_preference('update_interval',minutes);self.top_bar.update_timer.start(minutes*60000)
+        interval.currentIndexChanged.connect(change_interval);ml.addWidget(interval)
+        status=QLabel(self.state.get('last_update_check','No successful update check yet'));status.setWordWrap(True);ml.addWidget(status)
+        check_now=QPushButton('Check for Updates Now');check_now.clicked.connect(lambda:self.top_bar.check_updates(manual=True));ml.addWidget(check_now)
+        status_timer=QTimer(management);status_timer.timeout.connect(lambda:status.setText('Checking…' if self.top_bar.update_job else getattr(self.top_bar,'update_check_status',self.state.get('last_update_check','No successful update check yet'))));status_timer.start(500)
         ml.addStretch();tabs.addTab(management,'Window Management')
         return self.window('Appearance Manager',tabs,(740,650))
 
