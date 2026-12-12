@@ -36,6 +36,12 @@ class NativeStrip:
         if self.desktop.state.get("sync_strip",True):self.apply_theme(self.desktop.state.get("mode","classic"))
     def show(self):self.widget.show();self.widget.raise_()
     def check_restart(self):
+        if self.desktop.quitting:
+            return
+        # Restore the existing widget, never launch a second panel.
+        if self.desktop.isVisible() and self.desktop.area.viewport().isVisible() and not self.desktop.saver:
+            if self.widget.isHidden():
+                self.show()
         current=self.theme_id()
         if current != self.last_theme:
             self.last_theme=current
