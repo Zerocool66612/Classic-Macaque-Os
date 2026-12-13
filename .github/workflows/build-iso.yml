@@ -3,7 +3,7 @@ name: Build Macaque Classic installer ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main, development/0.51.00]
+    branches: [main, development/0.51.00, development/slim-iso]
     paths:
       - '.github/workflows/build-iso.yml'
       - 'desktop/**'
@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: installer-iso
+  group: installer-iso-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -76,6 +76,8 @@ jobs:
           image="${images[0]}"
           version=$(dpkg-deb -f output/macaque-classic_*.deb Version)
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
+          if [[ "$GITHUB_REF_NAME" == "development/slim-iso" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
+          stat -c "ISO size: %s bytes" "$image"
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
           from pathlib import Path
@@ -85,6 +87,7 @@ jobs:
           printf '\nAutomated BIOS boot check: %s.\n' "$boot_status" >> release-notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Macaque Classic ${version} Preview (build ${GITHUB_RUN_NUMBER})" --notes-file release-notes.md "$image" "$image.sha256" "$image.boot-check.json" output/package-manifest.txt output/boot-layout.txt output/installed-boot-check.json output/installer-graphics-passed.json output/installer-graphics-slideshow.png output/macaque-classic_*.deb output/macaque-classic_*.deb.sha256
       - name: Verify published desktop-update download
+        if: github.ref_name != 'development/slim-iso'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
