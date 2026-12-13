@@ -1,0 +1,24 @@
+name: Publish verified 0.54.15 desktop preview
+on:
+  push:
+    branches: ['release/0.54.15']
+    paths: ['.github/workflows/preview-05415.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish preview
+        working-directory: preview-0.54.15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash assemble.sh
+          pkg=macaque-classic_0.54.15_amd64.deb
+          test "$(dpkg-deb -f "$pkg" Version)" = 0.54.15
+          gh release create v0.54.15-desktop-preview "$pkg" "$pkg.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Macaque Classic 0.54.15 desktop preview" --notes "Desktop update for existing amd64 Macaque Classic installations. Includes application and browser artwork, Bluetooth and launcher changes, and theme fixes. Verify the unsigned SHA-256 checksum and back up local customizations before installing with apt. Reboot after installation. Offline package checks passed. Live upgrade testing is pending. Installer media will be distributed separately."
