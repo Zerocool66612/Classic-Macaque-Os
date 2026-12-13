@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "preferred_formats": [
+    "appimage",
+    "flatpak",
+    "deb"
+  ],
+  "apps": [
+    {
+      "name": "Krita",
+      "category": "Graphics",
+      "publisher": "Krita Foundation",
+      "website": "https://krita.org/en/download/",
+      "preferred": "appimage",
+      "flatpak": "org.kde.krita"
+    },
+    {
+      "name": "Kdenlive",
+      "category": "Video",
+      "publisher": "KDE",
+      "website": "https://kdenlive.org/download/",
+      "preferred": "appimage",
+      "flatpak": "org.kde.kdenlive"
+    },
+    {
+      "name": "Shotcut",
+      "category": "Video",
+      "publisher": "Meltytech",
+      "website": "https://shotcut.org/download/",
+      "preferred": "appimage",
+      "flatpak": "org.shotcut.Shotcut"
+    },
+    {
+      "name": "Audacity",
+      "category": "Audio",
+      "publisher": "Audacity",
+      "website": "https://www.audacityteam.org/download/linux/",
+      "preferred": "appimage",
+      "flatpak": "org.audacityteam.Audacity"
+    },
+    {
+      "name": "FreeCAD",
+      "category": "Engineering",
+      "publisher": "FreeCAD project",
+      "website": "https://www.freecad.org/downloads.php",
+      "preferred": "appimage",
+      "flatpak": "org.freecad.FreeCAD"
+    },
+    {
+      "name": "PrusaSlicer",
+      "category": "Engineering",
+      "publisher": "Prusa Research",
+      "website": "https://github.com/prusa3d/PrusaSlicer/releases",
+      "preferred": "appimage",
+      "flatpak": "com.prusa3d.PrusaSlicer"
+    },
+    {
+      "name": "OBS Studio",
+      "category": "Video",
+      "publisher": "OBS Project",
+      "website": "https://obsproject.com/download",
+      "preferred": "flatpak",
+      "flatpak": "com.obsproject.Studio"
+    },
+    {
+      "name": "GIMP",
+      "category": "Graphics",
+      "publisher": "GIMP project",
+      "website": "https://www.gimp.org/downloads/",
+      "preferred": "appimage",
+      "flatpak": "org.gimp.GIMP"
+    }
+  ]
+}
