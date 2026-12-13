@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QImageReader, QPixmap, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QVBoxLayout, QWidget,
@@ -115,10 +116,11 @@ class Login(QWidget):
         header.setObjectName("heading")
         header.setAlignment(Qt.AlignCenter)
         content.addWidget(header)
-        avatar = QLabel("◉")
+        self.avatar = avatar = QLabel()
         avatar.setObjectName("avatar")
         avatar.setAlignment(Qt.AlignCenter)
-        content.addWidget(avatar)
+        avatar.setFixedSize(100, 100)
+        content.addWidget(avatar, alignment=Qt.AlignHCenter)
         self.users = QComboBox()
         self.users.setObjectName("users")
         self.users.addItems(accounts())
@@ -154,10 +156,38 @@ class Login(QWidget):
         holder.addStretch()
         outer.addLayout(holder)
         outer.addStretch(1)
+        self.users.currentTextChanged.connect(self.update_avatar)
+        self.update_avatar(self.users.currentText())
         self.password.setFocus()
+
+    def update_avatar(self, username):
+        # AccountsService stores public account pictures outside private homes.
+        # Only look up known local accounts, never arbitrary typed paths.
+        pix = QPixmap()
+        if username in accounts():
+            path = Path("/var/lib/AccountsService/icons") / username
+            try:
+                if path.is_file() and path.stat().st_size <= 8 * 1024 * 1024:
+                    reader = QImageReader(str(path))
+                    size = reader.size()
+                    if size.isValid() and size.width() * size.height() <= 16000000:
+                        reader.setScaledSize(size.scaled(88, 88, Qt.KeepAspectRatio))
+                        pix = QPixmap.fromImage(reader.read())
+            except OSError:
+                pass
+        if pix.isNull():
+            pix = QPixmap(88, 88)
+            pix.fill(QColor("#7895a9"))
+            painter = QPainter(pix)
+            painter.setPen(QColor("#ffffff"))
+            painter.setFont(QFont("Sans Serif", 32, QFont.Bold))
+            painter.drawText(pix.rect(), Qt.AlignCenter, username[:1].upper() or "?")
+            painter.end()
+        self.avatar.setPixmap(pix)
 
     def show_other(self):
         self.users.hide()
+        self.update_avatar("")
         self.username.show()
         self.username.setFocus()
 
@@ -195,7 +225,7 @@ def main():
         QFrame#card {background: #ececec; border: 2px solid #454545;
                      border-radius: 8px; padding: 20px;}
         QLabel#heading {font-size: 22px; font-weight: bold;}
-        QLabel#avatar {font-size: 48px; color: #5c7790;}
+        QLabel#avatar {background: #d5d5d5; border: 2px solid #666; border-radius: 4px;}
         QLineEdit, QComboBox {background: #fff; color: #20242a; padding: 9px;
                              border: 1px solid #888; border-radius: 5px; font-size: 15px;}
         QPushButton {border: 1px solid #666; border-radius: 5px; padding: 9px;
