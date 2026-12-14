@@ -90,7 +90,7 @@ jobs:
              if not isValid(w):break
              QTest.qWait(10)
             assert not isValid(w), effect""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.20'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.21'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -110,7 +110,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.20 — Slim desktop preview\n\nIndependent Wayland menu bar and Control Strip. Set automatic hiding under Appearance Manager. Menu bar hides by default, Control Strip hides in fullscreen.\n\n"+p.read_text())
+          p.write_text("## 0.54.21 — Slim desktop preview\n\nControl Strip stays visible and clickable at its saved position. Drag the handle and release to move. Reset its position under Appearance Manager. Menu bar now defaults to fullscreen-only hiding.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -173,7 +173,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.54.20
+          test "$version" = 0.54.21
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
