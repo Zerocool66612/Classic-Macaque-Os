@@ -68,6 +68,27 @@ jobs:
            except subprocess.TimeoutExpired:
             failed.append(name+' (timeout)')
           if failed:sys.exit('Failed desktop checks: '+', '.join(failed))""")
+          patch("test_expansion.py","app=QApplication([])", """def wait_transfer(d):
+           assert d.transfers.jobs, 'Drop did not enqueue a transfer'
+           job=d.transfers.jobs[-1]
+           for _ in range(500):
+            if job.status not in ('Queued','Moving','Copying'):break
+            QTest.qWait(10)
+           assert job.status=='Finished', (job.status,job.details)
+          app=QApplication([])""")
+          patch("test_expansion.py","finder.icons.dropEvent(event);assert","finder.icons.dropEvent(event);wait_transfer(d);assert")
+          patch("test_expansion.py","other.icons.dropEvent(event);assert copied.exists() and source.exists()","other.icons.dropEvent(event);wait_transfer(d);assert copied.read_text()==source.read_text()=='keep this'")
+          patch("test_creative.py","self.base=path;self.messages=[]","self.base=path;self.disk=Mock(appimages=path/'AppImages');self.messages=[]")
+          patch("test_finish_features.py","software=d.launch('Software Center').content","software=d.launch('Software Center').content.remote")
+          patch("test_motion.py","  QTest.qWait(210);assert w.graphicsEffect() is None and w.isVisible()", """  for _ in range(200):
+             if w.graphicsEffect() is None:break
+             QTest.qWait(10)
+            assert w.graphicsEffect() is None and w.isVisible(), effect""")
+          patch("test_motion.py","  w.close();QTest.qWait(240);assert not isValid(w)", """  w.close()
+            for _ in range(200):
+             if not isValid(w):break
+             QTest.qWait(10)
+            assert not isValid(w), effect""")
           patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.18'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
