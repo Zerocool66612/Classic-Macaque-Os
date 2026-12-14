@@ -3,7 +3,7 @@ name: Build Macaque Classic installer ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main, development/0.51.00, development/slim-iso]
+    branches: [development/slim-05415-refresh]
     paths:
       - '.github/workflows/build-iso.yml'
       - 'desktop/**'
@@ -20,6 +20,53 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 97f1e5759c08e44204c9c5d8095725ef145ce05d
+          path: desktop-base
+          persist-credentials: false
+          sparse-checkout: preview-0.54.15
+      - name: Prepare verified desktop and AppImage profiles
+        run: |
+          set -euo pipefail
+          bash desktop-base/preview-0.54.15/assemble.sh
+          dpkg-deb -x desktop-base/preview-0.54.15/macaque-classic_0.54.15_amd64.deb verified
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          import re
+          root = Path("desktop")
+          source = Path("verified/opt/macaque-classic")
+          assert "VERSION='0.54.15'" in (source/"desktop.py").read_text()
+          shutil.copytree(source,root,dirs_exist_ok=True)
+          def patch(file,old,new):
+              p=root/file
+              s=p.read_text()
+              assert s.count(old)==1, old
+              p.write_text(s.replace(old,new))
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.18'")
+          patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
+                  import re
+                  app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
+                  if app in {'unityhub','obsidian','discord','signal','bitwarden','balenaetcher','joplin','vscodium'}:
+                      profile='electron'
+                  elif app in {'krita','kdenlive','openshot','shotcut','qpdfview','digikam'}:
+                      profile='qt'
+              env=os.environ.copy()""")
+          patch("theme.py","Automatic • GTK styling","Automatic • detect known Qt and Electron apps, otherwise GTK")
+          patch("theme.py","opts=['-stylesheet='+str(path)]","opts=['-stylesheet',str(path)]")
+          patch("labwc-rc.xml","</keyboard>",''' <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+            <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
+           </keyboard>''')
+          p=Path("iso/packages.txt")
+          deps="python3-secretstorage gnome-keyring kdeconnect libfuse2t64 poppler-utils".split()
+          p.write_text(p.read_text()+"\n"+"\n".join(x for x in deps if x not in p.read_text().split())+"\n")
+          p=Path("build-desktop-deb.py")
+          p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
+          p=root/"CHANGELOG.md"
+          p.write_text("## 0.54.18 — Slim desktop preview\n\nBased on the verified 0.54.15 desktop. Adds automatic theme profiles for selected AppImages and explicit Alt+Tab cycling. Fully close apps before testing appearance changes. Custom app themes may override desktop colors.\n\n"+p.read_text())
+          PY
+          python3 -m py_compile desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Check installer and dialog regressions
         run: |
           sudo apt-get update
@@ -76,8 +123,10 @@ jobs:
           image="${images[0]}"
           version=$(dpkg-deb -f output/macaque-classic_*.deb Version)
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
-          if [[ "$GITHUB_REF_NAME" == "development/slim-iso" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
+          if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
+          test "$version" = 0.54.18
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
           from pathlib import Path
@@ -87,7 +136,7 @@ jobs:
           printf '\nAutomated BIOS boot check: %s.\n' "$boot_status" >> release-notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Macaque Classic ${version} Preview (build ${GITHUB_RUN_NUMBER})" --notes-file release-notes.md "$image" "$image.sha256" "$image.boot-check.json" output/package-manifest.txt output/boot-layout.txt output/installed-boot-check.json output/installer-graphics-passed.json output/installer-graphics-slideshow.png output/macaque-classic_*.deb output/macaque-classic_*.deb.sha256
       - name: Verify published desktop-update download
-        if: github.ref_name != 'development/slim-iso'
+        if: github.ref_name != 'development/slim-05415-refresh'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
