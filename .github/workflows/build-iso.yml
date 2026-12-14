@@ -51,6 +51,23 @@ jobs:
           patch("test_window_controls.py", " decoration_settings.sync({'window_buttons':'Traffic lights','window_button_side':'Left'})", " decoration_settings.sync({'window_buttons':'Traffic lights','window_button_side':'Left','mode':'dark'})")
           patch("test_window_controls.py", "assert render.call_count==2 and reload.call_args.args[0]", "assert render.call_count==3 and reload.call_count==3 and reload.call_args.args[0]")
           patch("test_window_controls.py", "native style/position reload independently; color/font changes leave them alone.", "mode and position reload independently, font-only changes do not.")
+          patch("browser_app.py","        if not self.available:return True\n        if self.downloads and QMessageBox.question","        if self.downloads and QMessageBox.question")
+          patch("browser_app.py","QMessageBox.No)!=QMessageBox.Yes:return False\n        urls=[]","""QMessageBox.No)!=QMessageBox.Yes:return False
+                  if not self.available:
+                      for request in list(self.downloads):request.cancel()
+                      return True
+                  urls=[]""")
+          patch("test_web_downloads.py"," r.cancel();assert not b.downloads", """ assert r in b.downloads and r.state()==R.DownloadInProgress
+           with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes):assert b.can_close() is True
+           assert r.state()==R.DownloadCancelled
+           assert not b.downloads""")
+          patch("run_checks.py","for name in checks:", "failed=[]\nfor name in checks:")
+          patch("run_checks.py"," result=subprocess.run([sys.executable,str(root/name)],cwd=root,env=env,timeout=90)\n if result.returncode:sys.exit(result.returncode)", """ try:
+            result=subprocess.run([sys.executable,str(root/name)],cwd=root,env=env,timeout=90)
+            if result.returncode:failed.append(name)
+           except subprocess.TimeoutExpired:
+            failed.append(name+' (timeout)')
+          if failed:sys.exit('Failed desktop checks: '+', '.join(failed))""")
           patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.18'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
