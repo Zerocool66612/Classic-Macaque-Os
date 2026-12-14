@@ -116,6 +116,9 @@ def test(source,out,package):
    import update_backend
    name='macaque-classic_0.41_amd64.deb';url=update_backend.PREFIX+'v0.41-desktop-preview/'+name
    previous=update_backend.download({'name':name,'url':url,'checksum_url':url+'.sha256'},target/'tmp')
+   # The archived live image can reference package versions removed from Debian mirrors.
+   # Refresh only this disposable test root, before either desktop installation.
+   run(['chroot',str(target),'/usr/bin/apt-get','-o','Acquire::Retries=3','-o','APT::Update::Error-Mode=any','update'])
    updater='/opt/macaque-classic/maintenance.py'
    # Bootstrap a genuine older package through the same maintenance path, then upgrade it.
    run(['chroot',str(target),'/usr/bin/python3',updater,'install-desktop','/tmp/'+Path(previous['path']).name,previous['sha256']],input='Y\n',text=True)
