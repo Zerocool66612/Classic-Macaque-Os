@@ -44,6 +44,13 @@ jobs:
               s=p.read_text()
               assert s.count(old)==1, old
               p.write_text(s.replace(old,new))
+          patch("test_window_controls.py", " assert render.call_count==1 and reload.call_count==1", """ assert decoration_settings.saved()['mode']=='dark'
+           assert render.call_count==2 and reload.call_count==2
+           decoration_settings.sync({'window_buttons':'Traffic lights','window_button_side':'Right','mode':'dark','interface_font':'Modern'})
+           assert render.call_count==2 and reload.call_count==2""")
+          patch("test_window_controls.py", " decoration_settings.sync({'window_buttons':'Traffic lights','window_button_side':'Left'})", " decoration_settings.sync({'window_buttons':'Traffic lights','window_button_side':'Left','mode':'dark'})")
+          patch("test_window_controls.py", "assert render.call_count==2 and reload.call_args.args[0]", "assert render.call_count==3 and reload.call_count==3 and reload.call_args.args[0]")
+          patch("test_window_controls.py", "native style/position reload independently; color/font changes leave them alone.", "mode and position reload independently, font-only changes do not.")
           patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.18'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
