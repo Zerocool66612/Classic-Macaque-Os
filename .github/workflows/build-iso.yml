@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           bash desktop-base/preview-0.54.15/assemble.sh
-          dpkg-deb -x desktop-base/preview-0.54.15/macaque-classic_0.54.15_amd64.deb verified
+          dpkg-deb -R desktop-base/preview-0.54.15/macaque-classic_0.54.15_amd64.deb verified
           python3 - <<'PY'
           from pathlib import Path
           import shutil
@@ -89,7 +89,7 @@ jobs:
              if not isValid(w):break
              QTest.qWait(10)
             assert not isValid(w), effect""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.18'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.19'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -109,9 +109,10 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.18 — Slim desktop preview\n\nBased on the verified 0.54.15 desktop. Adds automatic theme profiles for selected AppImages and explicit Alt+Tab cycling. Fully close apps before testing appearance changes. Custom app themes may override desktop colors.\n\n"+p.read_text())
+          p.write_text("## 0.54.19 — Slim desktop preview\n\nGaming Mode pauses automatic dimming and idle locking for detected Steam and Proton games. Configure it in Battery & Power. Restores Profile pictures on login and lock screens. Raises the desktop update download limit to 128 MiB.\n\n"+p.read_text())
           PY
-          python3 -m py_compile desktop/desktop.py desktop/theme.py build-desktop-deb.py
+          python3 refresh/prepare.py
+          python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Check installer and dialog regressions
         run: |
           sudo apt-get update
@@ -170,7 +171,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.54.18
+          test "$version" = 0.54.19
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
@@ -181,7 +182,6 @@ jobs:
           printf '\nAutomated BIOS boot check: %s.\n' "$boot_status" >> release-notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Macaque Classic ${version} Preview (build ${GITHUB_RUN_NUMBER})" --notes-file release-notes.md "$image" "$image.sha256" "$image.boot-check.json" output/package-manifest.txt output/boot-layout.txt output/installed-boot-check.json output/installer-graphics-passed.json output/installer-graphics-slideshow.png output/macaque-classic_*.deb output/macaque-classic_*.deb.sha256
       - name: Verify published desktop-update download
-        if: github.ref_name != 'development/slim-05415-refresh'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
