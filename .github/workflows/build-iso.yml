@@ -110,10 +110,11 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.21 — Slim desktop preview\n\nControl Strip stays visible and clickable at its saved position. Drag the handle and release to move. Reset its position under Appearance Manager. Menu bar now defaults to fullscreen-only hiding.\n\n"+p.read_text())
+          p.write_text("## 0.54.21 — Slim desktop preview\n\nAlt+Tab now shows app names and window titles with Classic, Light and Dark palettes and live previews. Control Strip stays visible and clickable at its saved position. Drag the handle and release to move. Reset its position under Appearance Manager. Menu bar now defaults to fullscreen-only hiding.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
+          python3 refresh/install_switcher.py
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Check installer and dialog regressions
         run: |
