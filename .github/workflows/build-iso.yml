@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/build-iso.yml'
       - 'desktop/**'
+      - 'refresh/**'
       - 'iso/**'
       - 'build-desktop-deb.py'
 permissions:
@@ -89,7 +90,7 @@ jobs:
              if not isValid(w):break
              QTest.qWait(10)
             assert not isValid(w), effect""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.19'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.20'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -109,9 +110,10 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.19 — Slim desktop preview\n\nGaming Mode pauses automatic dimming and idle locking for detected Steam and Proton games. Configure it in Battery & Power. Restores Profile pictures on login and lock screens. Raises the desktop update download limit to 128 MiB.\n\n"+p.read_text())
+          p.write_text("## 0.54.20 — Slim desktop preview\n\nIndependent Wayland menu bar and Control Strip. Set automatic hiding under Appearance Manager. Menu bar hides by default, Control Strip hides in fullscreen.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
+          python3 refresh/install_panels.py
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Check installer and dialog regressions
         run: |
@@ -171,7 +173,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.54.19
+          test "$version" = 0.54.20
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
