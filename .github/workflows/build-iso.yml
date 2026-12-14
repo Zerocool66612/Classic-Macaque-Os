@@ -90,7 +90,28 @@ jobs:
              if not isValid(w):break
              QTest.qWait(10)
             assert not isValid(w), effect""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.21'")
+          patch('context_actions.py','def file_context_menu(self,paths,folder,opener=None):','def file_context_menu(self,paths,folder,opener=None,*,owner=None):')
+          patch('context_actions.py','folder=Path(folder);menu=QMenu(self);mutable=', 'folder=Path(folder);menu=QMenu(owner if owner is not None else self);mutable=')
+          patch('applications.py','self.d.file_context_menu(paths,self.path,self.open)','self.d.file_context_menu(paths,self.path,self.open,owner=widget.viewport())')
+          patch('applications.py','menu=self.context_menu(widget,pos);menu.exec(widget.viewport().mapToGlobal(pos))','''viewport=widget.viewport()
+                  anchor=viewport.mapToGlobal(pos)
+                  menu=self.context_menu(widget,pos)
+                  menu.exec(anchor)
+                  from shiboken6 import isValid
+                  if isValid(menu):menu.deleteLater()''')
+          patch('secondary_display.py',"self.desktop.file_context_menu([Path(path)],self.desktop.disk.root/'Desktop')","self.desktop.file_context_menu([Path(path)],self.desktop.disk.root/'Desktop',owner=button)")
+          patch('terminal_app.py','m.exec(self.mapToGlobal(pos))','m.exec(self.viewport().mapToGlobal(pos))')
+          patch('test_context.py',"menu=f.context_menu(widget,pos);action(menu,'Copy').trigger();assert len(d.context_clipboard[0])>=2", """menu=f.context_menu(widget,pos)
+            action(menu,'Copy').trigger();assert len(d.context_clipboard[0])>=2
+            assert menu.parentWidget() is widget.viewport()
+            from unittest.mock import patch
+            from menu_compat import Menu
+            with patch.object(Menu,'exec',return_value=None) as popup:
+             for point in (QPoint(12,17),QPoint(115,82)):
+              f.context(widget,point)
+              popup.assert_called_once_with(widget.viewport().mapToGlobal(point))
+              popup.reset_mock()""")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.22'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -110,7 +131,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.21 — Slim desktop preview\n\nAlt+Tab now shows app names and window titles with Classic, Light and Dark palettes and live previews. Control Strip stays visible and clickable at its saved position. Drag the handle and release to move. Reset its position under Appearance Manager. Menu bar now defaults to fullscreen-only hiding.\n\n"+p.read_text())
+          p.write_text("## 0.54.22 — Slim desktop preview\n\nRight-click menus in Files use the clicked viewport in both icon and list views. Corrected popup placement for Terminal and secondary desktop file icons.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -174,7 +195,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.54.21
+          test "$version" = 0.54.22
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
