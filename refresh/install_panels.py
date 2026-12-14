@@ -38,3 +38,29 @@ replace('iso/test-installer-graphics.py',' from PySide6.QtQuickWidgets import QQ
   raise RuntimeError('Expected two working Wayland panels: '+panel.stdout[-4000:])
  print('PASS: two layer surfaces in labwc')
  from PySide6.QtQuickWidgets import QQuickWidget""")
+
+# Keep native hit testing local to the strip. Only the layer surface moves.
+cpp='desktop/native/embedded-strip.cpp'
+replace(cpp,'        move(x, qMax(0, host->height() - height() - bottom));','''        if (host->property("floatingStrip").toBool()) {
+            move(0, 0);
+            setProperty("panelOffset", QPoint(x, bottom));
+            update();
+            return;
+        }
+        move(x, qMax(0, host->height() - height() - bottom));''')
+replace(cpp,'        moveWithinHost(previewOffset, previewBottomOffset);','''        // Keep a stable pointer origin until the Wayland implicit grab ends.
+        if (!parentWidget() || !parentWidget()->property("floatingStrip").toBool())
+            moveWithinHost(previewOffset, previewBottomOffset);''')
+replace(cpp,'    void configureLayerShell() {','''    bool event(QEvent *ev) override {
+        if (ev->type()==QEvent::DynamicPropertyChange && property("resetPanelPosition").toBool()) {
+            setProperty("resetPanelPosition",false);
+            dragging=false;
+            leftOffset=bottomOffset=freeLeftOffset=freeBottomOffset=0;
+            applyPosition();
+            savePosition();
+        }
+        return QWidget::event(ev);
+    }
+    void configureLayerShell() {''')
+# Live and upgrade builds must use the same maintained embedded implementation.
+replace('iso/0100-macaque.hook.chroot','python3 native/prepare.py','test -s native/embedded-strip.cpp')
