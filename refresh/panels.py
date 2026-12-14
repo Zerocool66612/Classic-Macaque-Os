@@ -2,7 +2,7 @@
 import ctypes
 from pathlib import Path
 from PySide6.QtCore import Qt, QEvent, QTimer, QVariantAnimation, QEasingCurve, QProcess
-from PySide6.QtWidgets import QApplication, QWidget, QLabel, QComboBox, QFormLayout
+from PySide6.QtWidgets import QApplication, QWidget, QLabel, QComboBox, QFormLayout, QPushButton
 from shiboken6 import getCppPointer, isValid
 
 MODES=('Always','On Desktop Only','In Full Screen Only','Never')
@@ -14,13 +14,20 @@ def settings(d):
     form=QFormLayout(page)
     title=QLabel('Automatically hide and show')
     form.addRow(title)
-    for label,key,default in [('Menu bar','menu_hide','Always'),('Control Strip','strip_hide','In Full Screen Only')]:
+    for label,key,default in [('Menu bar','menu_hide','In Full Screen Only'),('Control Strip','strip_fullscreen','Never')]:
         box=QComboBox()
-        box.addItems(MODES)
+        box.addItems(MODES if key=='menu_hide' else ['Never','In Full Screen Only'])
         box.setCurrentText(d.state.get(key,default))
         box.currentTextChanged.connect(lambda value,k=key:d.set_preference(k,value))
         form.addRow(label,box)
-    help_text=QLabel('Move the pointer to the top edge to reveal the menu bar. To reveal the Control Strip, move to the bottom edge below its position. Choose Never to keep a panel visible.')
+    reset=QPushButton('Move Control Strip to bottom-left')
+    def restore():
+        if d.strip is not None and isValid(d.strip):
+            d.strip.setProperty('resetPanelPosition',True)
+    reset.clicked.connect(restore)
+    reset.setEnabled(bool(getattr(d,'panels',None)))
+    form.addRow(reset)
+    help_text=QLabel('Move to the top edge to reveal a hidden menu bar. Drag the Control Strip handle and release to place it. The strip stays where you put it, even when the menu bar hides.')
     help_text.setWordWrap(True)
     form.addRow(help_text)
     if not getattr(d,'panels',None):
@@ -94,7 +101,8 @@ class Panel(QWidget):
         self.layout_panel()
 
     def eventFilter(self,obj,event):
-        if obj is self.item and event.type() in (QEvent.Resize,QEvent.Move):
+        if obj is self.item and (event.type() in (QEvent.Resize,QEvent.Move) or
+                (event.type()==QEvent.DynamicPropertyChange and bytes(event.propertyName())==b'panelOffset')):
             self.layout_panel()
         return False
 
@@ -118,15 +126,15 @@ class Panel(QWidget):
             item.resize(size.width(),item.height())
         else:
             self.canvas.resize(size)
-        mode=self.d.state.get('menu_hide','Always') if self.top else self.d.state.get('strip_hide','In Full Screen Only')
-        auto=automatic(mode,full)
+        mode=self.d.state.get('menu_hide','In Full Screen Only') if self.top else self.d.state.get('strip_fullscreen','Never')
+        auto=self.top and automatic(mode,full)
         if self.auto!=auto:
             self.auto=auto
             if auto:self.hide_timer.start(100 if full else 600)
             else:
                 self.hide_timer.stop()
                 self.slide(True)
-        self.overlay=self.top or full or mode=='Never'
+        self.overlay=self.top or mode=='Never'
         self.layout_panel()
         saver=getattr(self.d,'saver',None)
         allowed=self.d.isVisible() and not self.d.isMinimized() and not (saver and isValid(saver) and saver.isVisible())
@@ -138,8 +146,12 @@ class Panel(QWidget):
         if not w or not isValid(w):return
         height=w.height()
         shown=max(2,round(height*self.progress))
-        left=0 if self.top else max(0,w.x())
-        bottom=0 if self.top or not self.opened and not self.progress else max(0,self.canvas.height()-w.y()-height)
+        left=bottom=0
+        if not self.top:
+            offset=w.property('panelOffset')
+            if offset is not None:
+                left=max(0,min(offset.x(),self.canvas.width()-w.width()))
+                bottom=max(0,min(offset.y(),self.canvas.height()-height-self.d.top_bar.height()))
         zone=height if self.top and not self.auto else -1
         geometry=(left,bottom,zone,getattr(self,'overlay',True))
         if geometry!=self.last:
@@ -147,7 +159,7 @@ class Panel(QWidget):
             self.last=geometry
         self.setFixedSize(w.width(),shown)
         if self.top:self.canvas.move(0,shown-height)
-        else:self.canvas.move(-w.x(),-w.y())
+        else:self.canvas.move(0,0)
         if self.canvas.isHidden() and self.progress>0:self.canvas.show()
         if not self.progress:self.canvas.hide()
 
@@ -162,6 +174,7 @@ class Panels:
         bridge.panel_place.restype=None
         self.menu=Panel(d,bridge,True)
         self.strip=Panel(d,bridge,False)
+        self.strip.canvas.setProperty('floatingStrip',True)
         self.strip.canvas.resize(d.screen().geometry().size())
         self.query=QProcess(d)
         self.query.setStandardOutputFile(QProcess.nullDevice())
