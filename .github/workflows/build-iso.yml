@@ -111,7 +111,7 @@ jobs:
               f.context(widget,point)
               popup.assert_called_once_with(widget.viewport().mapToGlobal(point))
               popup.reset_mock()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.22'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.54.23'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -131,11 +131,12 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.54.22 — Slim desktop preview\n\nRight-click menus in Files use the clicked viewport in both icon and list views. Corrected popup placement for Terminal and secondary desktop file icons.\n\n"+p.read_text())
+          p.write_text("## 0.54.23 — Slim desktop preview\n\nSteam and Linux desktop requests for local folders open Macaque Files. Plain text and game logs open Macaque Text.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
           python3 refresh/install_switcher.py
+          python3 refresh/install_local_open.py
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Check installer and dialog regressions
         run: |
@@ -195,7 +196,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.54.22
+          test "$version" = 0.54.23
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
