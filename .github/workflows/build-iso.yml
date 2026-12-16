@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.02'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.03'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.02 — Slim desktop preview\n\nMacaque Web now follows Classic Platinum, Light and Dark scroll bars on web pages.\n\n"+p.read_text())
+          p.write_text("## 0.55.03 — Slim desktop preview\n\nReopen and duplicate folder tabs, cancel copies and see speed and item ETA, arrange desktop files, enable Control Strip meters, search notification history, and view reported Bluetooth battery levels.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -165,6 +165,7 @@ jobs:
           python3 refresh/install_game_screen.py
           python3 refresh/install_panel_wake.py
           python3 refresh/refine.py
+          python3 refresh/everyday.py
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Test Macaque Web scrollbars in Chrome
         run: |
@@ -248,7 +249,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.02
+          test "$version" = 0.55.03
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
