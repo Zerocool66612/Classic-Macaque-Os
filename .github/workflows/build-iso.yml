@@ -111,7 +111,19 @@ jobs:
               f.context(widget,point)
               popup.assert_called_once_with(widget.viewport().mapToGlobal(point))
               popup.reset_mock()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.00'")
+          for file in ('modern_desktop.py','classic_dialogs.py'):
+              patch(file,"state.get('mode','light')","state.get('mode','classic')")
+          patch('desktop.py','        layout.addWidget(mode)',"""        layout.addWidget(mode)
+                  sample_row=QHBoxLayout()
+                  sample_row.addWidget(QLabel('Scroll bar preview'))
+                  sample=QScrollBar(Qt.Horizontal)
+                  sample.setRange(0,100)
+                  sample.setPageStep(35)
+                  sample.setValue(50)
+                  sample.setAccessibleName('Scroll bar preview')
+                  sample_row.addWidget(sample,1)
+                  layout.addLayout(sample_row)""")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.01'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -131,7 +143,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.00 — Slim desktop preview\n\nClassic scrollbars, Windows + Space settings search, multi-file Space preview, Steam panel hiding, desktop crash recovery and saved desktop restore choices.\n\n"+p.read_text())
+          p.write_text("## 0.55.01 — Slim desktop preview\n\nUse Classic Platinum consistently when no desktop mode is saved. Try the live scroll bar in Appearance.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -199,7 +211,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.00
+          test "$version" = 0.55.01
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
