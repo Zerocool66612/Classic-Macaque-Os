@@ -1,3 +1,48 @@
+# Macaque Classic
+
+Macaque Classic is a Debian 13 Linux desktop inspired by Mac OS 9. It has its own desktop shell, file manager and Control Strip, built around a Wayland session with labwc.
+
+## Download Macaque Classic 0.55.04
+
+**[Download the installer ISO · 1.63 GiB · 64-bit PC (amd64)](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic-0.55.04-installer-20261216-174046.iso)**
+
+[ISO checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic-0.55.04-installer-20261216-174046.iso.sha256) · [Build 79 release notes and test results](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.04-slim-build-79) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases)
+
+This slim installer is an **experimental preview**. The automated BIOS boot check passed. Full Calamares installation, UEFI installation and physical laptop testing still require manual verification.
+
+Already running Macaque Classic? Open **Software Update** to check for desktop updates. The [0.55.04 desktop package](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic_0.55.04_amd64.deb) and its [checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic_0.55.04_amd64.deb.sha256) are also available separately.
+
+## What’s new in 0.55.04
+
+- The Applications folder displays its icon grid again.
+- Opening Applications clears filters carried over from other folders.
+- The **All Apps** shortcut shows installed Linux applications.
+
+## Explore the desktop
+
+- Choose Classic, Light or Dark appearance and customize the window controls.
+- Open folders in their own windows, use spring-loaded folders and keep frequently used items in the Control Strip.
+- Try the classic scrollbars in Macaque Web and use Alt+Tab to switch windows.
+
+## Try the live system
+
+1. Download the ISO and its checksum to the same folder. From that folder on Linux, run the command below and check for `OK`.
+2. Attach the ISO to a virtual machine or write it to a spare USB drive with an image writer. Writing the image erases the USB drive.
+3. Boot the live desktop and check your graphics, network, sound and input devices. Back up your files before installing and double-check the target disk.
+
+```sh
+sha256sum -c macaque-classic-0.55.04-installer-20261216-174046.iso.sha256
+```
+
+## Feedback and testing
+
+[Join the Linux Community discussion](https://linuxcommunity.io/t/introducing-macaque-classic-my-mac-os-9-inspired-linux-desktop/13464) or [report a GitHub issue](https://github.com/Zerocool66612/Classic-Macaque-Os/issues). Please include the build number, hardware or VM settings, whether you booted with BIOS or UEFI, and the steps to reproduce the problem.
+
+## Project history
+
+<details>
+<summary>Earlier release notes, screenshots and historical build instructions (through 0.42.3)</summary>
+
 ## 0.42.3 — Full-screen Install entry screen
 
 [Download the 0.42.3 installer ISO and checksums](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.42.3-preview-build-16) · [Desktop update](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.42.3-desktop-preview)
@@ -342,3 +387,5 @@ The system menu uses the new white macaque profile, with green only on hover/pre
 Project direction and original Control Strip: Drew Owen. AI-assisted development. No general project redistribution license has been selected; dependency notices remain in effect. No Apple ROM, OS image or application is bundled. Classic Mac emulator configuration does not implement Mac OS 9.2.2 application compatibility. No UNIX certification is claimed.
 
 0.38 restores the original rainbow monkey system menu icon; other branding keeps the new artwork.
+
+</details>
