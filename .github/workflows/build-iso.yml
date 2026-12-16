@@ -3,7 +3,7 @@ name: Build Macaque Classic installer ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/rebuild-from-05504]
     paths:
       - '.github/workflows/build-iso.yml'
       - 'desktop/**'
@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: installer-iso
+  group: installer-iso-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
