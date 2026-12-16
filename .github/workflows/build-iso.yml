@@ -175,6 +175,11 @@ jobs:
           assert s.count(old)==1, 'Panel source differs from tested fix'
           p.write_text(s.replace(old,'self.setFixedSize(w.width()+extra,height if self.top else shown)'))
           compile(p.read_text(),str(p),'exec')
+          t=Path('desktop/test_panels.py')
+          s=t.read_text()
+          assert s.count('assert p.menu.height()==2')==1
+          t.write_text(s.replace('assert p.menu.height()==2','assert p.menu.height()==27 and p.menu.canvas.isHidden() and p.menu.progress==0'))
+          compile(t.read_text(),str(t),'exec')
           PY
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
       - name: Test Macaque Web scrollbars in Chrome
