@@ -123,7 +123,20 @@ jobs:
                   sample.setAccessibleName('Scroll bar preview')
                   sample_row.addWidget(sample,1)
                   layout.addLayout(sample_row)""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.01'")
+          shutil.copyfile("refresh/web_scroll.py",root/"web_scroll.py")
+          patch("browser_app.py","        self.pages.append(page)", """        import web_scroll
+                  web_scroll.install(page,self.d.state.get('mode','classic'))
+                  self.pages.append(page)""")
+          patch("browser_app.py","    def attach(self,window):self.window=window","""    def apply_web_scrollbars(self):
+                      import web_scroll
+                      for page in self.pages:
+                          web_scroll.install(page,self.d.state.get('mode','classic'),live=True)
+              def attach(self,window):self.window=window""")
+          patch("desktop.py","            for window in self.area.subWindowList():window.bar.apply_controls()","""            for window in self.area.subWindowList():
+                          window.bar.apply_controls()
+                          refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
+                          if refresh:refresh()""")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.02'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -143,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.01 — Slim desktop preview\n\nUse Classic Platinum consistently when no desktop mode is saved. Try the live scroll bar in Appearance.\n\n"+p.read_text())
+          p.write_text("## 0.55.02 — Slim desktop preview\n\nMacaque Web now follows Classic Platinum, Light and Dark scroll bars on web pages.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -153,6 +166,30 @@ jobs:
           python3 refresh/install_panel_wake.py
           python3 refresh/refine.py
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
+      - name: Test Macaque Web scrollbars in Chrome
+        run: |
+          cd desktop
+          python3 - <<'PY'
+          from web_scroll import source
+          from pathlib import Path
+          import subprocess,tempfile
+          with tempfile.TemporaryDirectory() as tmp:
+              fixture=Path(tmp)/'scroll.html'
+              fixture.write_text('<!doctype html><body><div style="width:3000px;height:3000px"></div><script>'+source('classic')+"""
+              const bars=()=>getComputedStyle(document.documentElement,'::-webkit-scrollbar').width;
+              const width=bars();
+              const first=document.querySelector('style');
+              const original=first.textContent;
+              """+source('dark')+"""
+              const changed=first.textContent!==original;
+              """+source('light')+source('classic')+"""
+              if(width==='16px' && first.sheet.cssRules.length && changed && first.textContent===original &&
+                 document.querySelectorAll('style').length===1 && document.documentElement.scrollHeight>innerHeight)
+                  document.title='scroll-pass';
+              </script>""")
+              result=subprocess.check_output(['google-chrome','--headless','--disable-gpu','--user-data-dir='+tmp+'/profile','--dump-dom',fixture.as_uri()],text=True,timeout=45)
+              assert '<title>scroll-pass</title>' in result
+          PY
       - name: Check installer and dialog regressions
         run: |
           sudo apt-get update
@@ -211,7 +248,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "development/slim-05415-refresh" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.01
+          test "$version" = 0.55.02
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
