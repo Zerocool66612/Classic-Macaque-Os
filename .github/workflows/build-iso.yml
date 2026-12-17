@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.17'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.18'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.17 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.18 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -659,6 +659,25 @@ jobs:
           s=s.replace('def _original_file_context_menu(self,paths,folder,opener=None,*,owner=None):','def file_context_menu(self,paths,folder,opener=None,*,owner=None):\n        from archive_tools import is_archive,extract_archive\n        menu=self._archive_base_context_menu(paths,folder,opener,owner=owner)\n        if len(paths)==1 and is_archive(paths[0]):\n            menu.addSeparator();menu.addAction("Extract to New Folder",lambda:extract_archive(self,paths[0]))\n        return menu\n    def _archive_base_context_menu(self,paths,folder,opener=None,*,owner=None):')
           compile(s,str(p),'exec');p.write_text(s)
           PY
+      - name: Keep detected drives inside the desktop layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/desktop.py');s=p.read_text()
+          old='entries[-1:-1]=volume_entries(self)'
+          assert s.count(old)==1
+          s=s.replace(old,'entries[1:1]=volume_entries(self)')
+          old='        for i,b in enumerate(self.icons):b.move(max(0,viewport.width()-140),max(10,viewport.height()-step) if i==len(self.icons)-1 else 15+i*step)'
+          assert s.count(old)==1
+          s=s.replace(old,'''        fixed_rows=max(1,(viewport.height()-15-step)//step)
+                  for i,b in enumerate(self.icons):
+                      column,row=divmod(i,fixed_rows)
+                      if b.property('iconKey')=='Trash':
+                          b.move(max(0,viewport.width()-140),max(0,viewport.height()-step))
+                      else:
+                          b.move(max(0,viewport.width()-140-column*(130+gap)),15+row*step)''')
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -741,7 +760,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.17
+          test "$version" = 0.55.18
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
