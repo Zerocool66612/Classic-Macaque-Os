@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.19'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.20'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.19 — System appearance and file utility repairs\n\nSynchronize theme preferences, update archive dialogs and file icons, and preserve the authentication and boot recovery paths.\n\n"+p.read_text())
+          p.write_text("## 0.55.20 — Runtime login and lock appearance repair\n\nApply explicit login palettes, select the real lock GTK style, correct dark startup art contrast, and test rendered login pixels.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -690,7 +690,7 @@ jobs:
                           b.move(max(0,viewport.width()-140-column*(130+gap)),15+row*step)''')
           compile(s,str(p),'exec');p.write_text(s)
           PY
-      - name: Repair packaged dialog and startup appearance (0.55.19)
+      - name: Repair packaged dialog and startup appearance (0.55.20)
         run: |
           /usr/bin/python3 - <<'PY05519'
           from pathlib import Path
@@ -990,7 +990,7 @@ jobs:
           assert '--safe-writes' in Path('desktop/archive_tools.py').read_text()
           assert 'lxpolkit' in Path('desktop/wayland_session.py').read_text()
           assert 'swaylock' in Path('iso/wayland/macaque-lock').read_text()
-          print('0.55.19: packaged source appearance changes compiled; existing authentication and extraction entry points retained.')
+          print('0.55.20: packaged source appearance changes compiled; existing authentication and extraction entry points retained.')
           
           # Ship Plymouth variants using the existing original artwork and script.
           # Update only theme files; retain all prompt callbacks and recovery boot arguments.
@@ -1095,6 +1095,154 @@ jobs:
           p=Path('build-desktop-deb.py');s=p.read_text().replace('dependencies=','dependencies=["gsettings-desktop-schemas"]+',1);s=s.replace('<allow_active>yes</allow_active>','<allow_active>auth_admin_keep</allow_active>');p.write_text(s)
           PY05519
           sh -n iso/wayland/macaque-lock
+      - name: Verify runtime login and lock appearance (0.55.20)
+        run: |
+          /usr/bin/python3 - <<'PY05520'
+          from pathlib import Path
+          import ast,re
+          
+          # Work on the exact package-derived greeter, not the older checkout implementation.
+          p=Path('iso/wayland/macaque-login.py');s=p.read_text()
+          start=s.index('def set_login_theme(mode):')
+          end=s.index('DARK_STYLE =',start)
+          s=s[:start]+'''def set_login_theme(mode):
+              from PySide6.QtGui import QPalette,QColor
+              palettes={
+                  'classic': ('#bfc0c6','#d8d8dc','#ffffff','#20242a','#808087','#acbfdf'),
+                  'light': ('#e8ebed','#f3f5f7','#ffffff','#26323d','#86949f','#b9d8ef'),
+                  'dark': ('#20242c','#30353e','#1b1e24','#eeeeee','#616976','#47678e'),
+              }
+              bg,card,base,fg,border,accent=palettes.get(mode,palettes['classic'])
+              app=QApplication.instance()
+              app.setStyle('Fusion')
+              pal=QPalette()
+              for role,value in ((QPalette.Window,bg),(QPalette.WindowText,fg),(QPalette.Base,base),
+                                 (QPalette.AlternateBase,card),(QPalette.Text,fg),(QPalette.Button,card),
+                                 (QPalette.ButtonText,fg),(QPalette.Highlight,accent),
+                                 (QPalette.HighlightedText,'#ffffff' if mode=='dark' else '#20242a')):
+                  pal.setColor(role,QColor(value))
+              app.setPalette(pal)
+              app.setStyleSheet(f"""
+                  QWidget#login {{background-color:{bg};color:{fg};}}
+                  QFrame#card {{background-color:{card};border:2px solid {border};border-radius:8px;padding:20px;}}
+                  QLabel {{color:{fg};background:transparent;}}
+                  QLabel#heading {{font-size:22px;font-weight:bold;}}
+                  QLabel#avatar {{font-size:48px;}}
+                  QLineEdit,QComboBox {{background-color:{base};color:{fg};padding:9px;border:1px solid {border};border-radius:5px;font-size:15px;}}
+                  QComboBox QAbstractItemView {{background-color:{base};color:{fg};}}
+                  QPushButton {{background-color:{card};color:{fg};border:1px solid {border};border-radius:5px;padding:9px;}}
+                  QPushButton#submit {{background-color:{accent};font-weight:bold;}}
+                  QLabel#error {{color:{'#ff9999' if mode=='dark' else '#9b2020'};}}
+              """)
+          
+          '''+s[end:]
+          # Set the surface background explicitly so a system palette or Wayland compositor cannot mask it.
+          needle='        self.setObjectName("login")'
+          assert s.count(needle)==1
+          s=s.replace(needle,needle+'''
+                  self.setAttribute(Qt.WA_StyledBackground,True)
+                  self.setAutoFillBackground(True)
+                  self.setStyleSheet(QApplication.instance().styleSheet())''')
+          ast.parse(s);p.write_text(s)
+          
+          # Select the greeter process's GTK theme before launching its compositor.
+          p=Path('iso/wayland/macaque-greeter');s=p.read_text()
+          needle="export XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland GTK_THEME='Macaque Platinum'"
+          assert needle in s
+          s=s.replace(needle,'''mode=classic
+          if [ -r /etc/macaque-startup-theme ]; then read -r mode < /etc/macaque-startup-theme || true; fi
+          case "$mode" in
+            dark) GTK_THEME='Macaque Dark';;
+            light) GTK_THEME='Macaque Light';;
+            *) GTK_THEME='Macaque Classic';;
+          esac
+          export XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland GTK_THEME''')
+          p.write_text(s)
+          
+          # Lock visuals: explicit GTK theme; always use the current base CSS. Preserve the
+          # portrait image via a small fresh overlay instead of trusting obsolete generated CSS.
+          p=Path('iso/wayland/macaque-lock');s=p.read_text()
+          start=s.index('  style=/usr/share/macaque/lock-classic.css')
+          end=s.index('  exec gtklock',start)
+          s=s[:start]+'''  case "$theme" in
+              dark) GTK_THEME='Macaque Dark';;
+              light) GTK_THEME='Macaque Light';;
+              *) theme=classic; GTK_THEME='Macaque Classic';;
+            esac
+            export GTK_THEME
+            style="/usr/share/macaque/lock-$theme.css"
+            uid=$(/usr/bin/id -u) || uid=
+            picture_dir="/var/lib/macaque-portraits/$uid"
+            if [ -n "$uid" ] && [ -r "$picture_dir/lock.png" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+              if overlay=$(mktemp "$XDG_RUNTIME_DIR/macaque-lock-style.XXXXXX.css"); then
+                if printf '@import url("file://%s");\\n#user-image {background-image:url("file://%s");background-size:contain;background-repeat:no-repeat;background-position:center;}\\n' "$style" "$picture_dir/lock.png" > "$overlay"; then
+                  style="$overlay"
+                fi
+              fi
+            fi
+          '''+s[end:]
+          # The old swaylock path always used light wallpaper and text. Keep its secure
+          # fallback behavior, but select the background and contrast using the same setting.
+          start=s.index('exec swaylock -f')
+          s=s[:start]+'''theme=classic
+          if [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/macaque/lock-theme" ]; then
+            read -r theme < "${XDG_CONFIG_HOME:-$HOME/.config}/macaque/lock-theme" || true
+          fi
+          case "$theme" in
+            dark) exec swaylock -f -c 20242c --indicator-radius 85 --indicator-thickness 8 --inside-color 30353eff --ring-color 616976ff --text-color eeeeeeff --key-hl-color 47678eff;;
+            light) exec swaylock -f -c e8ebed --indicator-radius 85 --indicator-thickness 8 --inside-color f3f5f7ff --ring-color 86949fff --text-color 26323dff --key-hl-color 3b9cdbff;;
+            *) exec swaylock -f -c bfc0c6 --indicator-radius 85 --indicator-thickness 8 --inside-color d8d8dcff --ring-color 808087ff --text-color 20242aff --key-hl-color 3b9cdbff;;
+          esac
+          '''
+          # Preserve literal shell parameter expansions (no Python backslash).
+          s=s.replace(r'\$','$')
+          p.write_text(s)
+          
+          # Use actual dark contrast instead of the former light card tinted grey.
+          from PIL import Image,ImageOps
+          original=Path('iso/startup/plymouth/startup.png')
+          im=Image.open(original).convert('L')
+          dark=ImageOps.colorize(ImageOps.invert(im),'#20242c','#eeeeee')
+          dark.save('desktop/boot-themes/dark/plymouth/startup.png')
+          
+          # Prove the ACTUAL installed login widget renders distinct surface pixels, not just
+          # that a settings file reports dark. Run in the existing PySide6 chroot.
+          test=Path('desktop/test_appearance_05519.py')
+          with test.open('a') as f:
+              f.write('''
+          import runpy
+          from PySide6.QtWidgets import QApplication
+          from pathlib import Path
+          greeter=runpy.run_path('/usr/local/bin/macaque-login')
+          pixels={}
+          for mode in ('classic','light','dark'):
+              greeter['set_login_theme'](mode)
+              widget=greeter['Login']()
+              widget.resize(800,600)
+              widget.show()
+              app.processEvents()
+              pixels[mode]=widget.grab().toImage().pixelColor(5,5).lightness()
+              widget.close()
+          assert pixels['dark']<90, pixels
+          assert pixels['classic']>150 and pixels['light']>180, pixels
+          print('PASS: installed greeter rendered all three modes:',pixels)
+          ''')
+          # Test the real packaged lock script using an inert executable, never lock the CI runner.
+          import os,subprocess,tempfile
+          with tempfile.TemporaryDirectory() as tmp:
+              root=Path(tmp);(root/'macaque').mkdir()
+              fake=root/'gtklock';fake.write_text('#!/bin/sh\nprintf "%s\\n" "$GTK_THEME" "$@"\n');fake.chmod(0o755)
+              for mode in ('classic','light','dark'):
+                  (root/'macaque/lock-theme').write_text(mode+'\n')
+                  env=dict(os.environ,PATH=tmp+':'+os.environ['PATH'],XDG_CONFIG_HOME=tmp,XDG_SESSION_TYPE='wayland',WAYLAND_DISPLAY='wayland-test',XDG_RUNTIME_DIR='')
+                  output=subprocess.check_output(['sh','iso/wayland/macaque-lock'],env=env,text=True)
+                  assert 'Macaque '+mode.title() in output,output
+                  assert '/usr/share/macaque/lock-'+mode+'.css' in output,output
+          print('PASS: packaged lock launcher switches actual GTK theme and stylesheet')
+          print('Prepared 0.55.20 runtime greeter, lock and startup visuals')
+          PY05520
+          sh -n iso/wayland/macaque-greeter
+          sh -n iso/wayland/macaque-lock
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1177,7 +1325,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.19
+          test "$version" = 0.55.20
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
