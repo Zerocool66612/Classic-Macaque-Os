@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.10'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.11'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.10 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.11 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -368,6 +368,30 @@ jobs:
           for p in (Path('desktop/desktop.py'),Path('desktop/terminal_app.py'),Path('build-desktop-deb.py'),helper):
               compile(p.read_text(),str(p),'exec')
           PY
+      - name: Enable native file drag payloads and group selection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/mouse_tools.py');s=p.read_text()
+          old='mime=QMimeData();mime.setData(MIME,json.dumps([str(p) for p in paths]).encode());drag=QDrag(widget);drag.setMimeData(mime)'
+          assert s.count(old)==1
+          s=s.replace(old,'from PySide6.QtCore import QUrl\n    mime=QMimeData();mime.setData(MIME,json.dumps([str(p) for p in paths]).encode());mime.setUrls([QUrl.fromLocalFile(str(p.absolute())) for p in paths]);drag=QDrag(widget);drag.setMimeData(mime)')
+          s=s.replace('drag.exec(Qt.CopyAction|Qt.MoveAction,Qt.MoveAction)','drag.exec(Qt.CopyAction|Qt.MoveAction,Qt.CopyAction)')
+          s=s.replace('if not multi:\n                for button','if not multi and not self.isChecked():\n                for button')
+          old="if path and e.modifiers()&Qt.ShiftModifier:file_drag(self,[Path(path)]);self.press=None;return"
+          assert s.count(old)==1
+          s=s.replace(old,"""if path and (e.modifiers()&Qt.ShiftModifier or not e.modifiers()&Qt.AltModifier):
+                          selected=[Path(b.property('filePath')) for b in self.parentWidget().findChildren(DesktopIcon) if b.isChecked() and b.property('filePath')]
+                          if Path(path) not in selected:selected=[Path(path)]
+                          self.press=None;self.setDown(False)
+                          file_drag(self,selected);return""")
+          s=s.replace('Drag desktop icons to arrange them.','Alt-drag desktop file icons to arrange them.').replace('Shift-drag desktop files into folders.','Drag desktop files into folders or external apps.')
+          # Avoid a transfer dialog when dropping a list selection back into its own folder.
+          old='        if paths and self.owner.managed:self.owner.d.transfer_paths(paths,target,bool(e.modifiers()&Qt.ControlModifier));e.acceptProposedAction()'
+          assert s.count(old)==1
+          s=s.replace(old,"        if paths and all(p.parent==target for p in paths) and not e.modifiers()&Qt.ControlModifier:e.acceptProposedAction()\n"+old.replace('        if','        elif',1))
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -450,7 +474,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.10
+          test "$version" = 0.55.11
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
