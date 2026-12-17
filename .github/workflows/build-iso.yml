@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.06'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.07'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.06 — Stable panel restoration\n\nAvoid unmapping healthy panel surfaces during wake and preserve their geometry. File management, icons and GRUB changes are not included in this interim preview.\n\n"+p.read_text())
+          p.write_text("## 0.55.07 — Stable panel restoration\n\nAvoid unmapping healthy panel surfaces during wake and preserve their geometry. File management, icons and GRUB changes are not included in this interim preview.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -167,6 +167,33 @@ jobs:
           python3 refresh/refine.py
           python3 refresh/everyday.py
           python3 refresh/app_grid.py
+          python3 - <<'PY'
+          from pathlib import Path
+          # Keep idle locking, but avoid the DPMS off transition until hardware wake is verified.
+          p=Path('desktop/wayland_power.py')
+          s=p.read_text()
+          old="/usr/local/bin/macaque-lock && wlopm --off '*'"
+          assert s.count(old)==1, 'Unexpected idle power command'
+          p.write_text(s.replace(old,'/usr/local/bin/macaque-lock'))
+          t=Path('desktop/test_wayland.py')
+          s=t.read_text()
+          old="any('macaque-lock && wlopm' in x for x in bat)"
+          assert s.count(old)==1
+          t.write_text(s.replace(old,"any('macaque-lock' in x for x in bat) and not any('wlopm --off' in x for x in bat)"))
+          # Do not change the compositor work area as the menu auto-hides.
+          p=Path('desktop/panels.py')
+          s=p.read_text()
+          old="zone=height if self.top and not self.auto and not getattr(self,'game_full',False) else -1"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,"zone=height if self.top else -1"))
+          t=Path('desktop/test_panels.py')
+          s=t.read_text()
+          old='    assert p.menu.auto==full'
+          assert s.count(old)==1
+          t.write_text(s.replace(old,old+'\n    assert p.menu.last[2]==27 and p.strip.last[2]==-1'))
+          for p in (Path('desktop/wayland_power.py'),Path('desktop/test_wayland.py'),Path('desktop/panels.py'),Path('desktop/test_panels.py')):
+              compile(p.read_text(),str(p),'exec')
+          PY
           python3 - <<'PY'
           from pathlib import Path
           p=Path('desktop/panels.py')
@@ -286,7 +313,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.06
+          test "$version" = 0.55.07
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
