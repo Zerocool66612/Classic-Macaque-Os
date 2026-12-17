@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.12'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.13'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.12 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.13 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -452,6 +452,30 @@ jobs:
           s=s.replace(anchor,"        QApplication.instance().setProperty('macaqueBusyStyle',self.state.get('busy_style','Rainbow Beachball'))\n"+anchor)
           compile(s,str(p),'exec');p.write_text(s)
           PY
+      - name: Restore desktop icon positioning without file transfer
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/desktop.py');s=p.read_text()
+          old="                self.transfer_paths(paths_from(event.mimeData()),self.disk.root/'Desktop',bool(event.modifiers()&Qt.ControlModifier));event.acceptProposedAction();return True"
+          assert s.count(old)==1
+          s=s.replace(old,"""                paths=paths_from(event.mimeData())
+                          target=self.disk.root/'Desktop'
+                          if paths and all(p.parent.resolve()==target.resolve() for p in paths):
+                              from mouse_tools import DesktopIcon
+                              icons=[b for b in self.area.viewport().findChildren(DesktopIcon) if b.property('filePath') and Path(b.property('filePath')) in paths]
+                              if icons:
+                                  point=self.area.viewport().mapFromGlobal(watched.mapToGlobal(event.position().toPoint()))
+                                  delta=point-icons[0].pos()
+                                  for b in icons:
+                                      pos=b.pos()+delta
+                                      b.move(max(0,min(b.parentWidget().width()-b.width(),pos.x())),max(0,min(b.parentWidget().height()-b.height(),pos.y())))
+                                      self.state.setdefault('icon_positions',{})[b.property('iconKey')]=[b.x(),b.y()]
+                                  self.persist()
+                              event.acceptProposedAction();return True
+                          self.transfer_paths(paths,target,bool(event.modifiers()&Qt.ControlModifier));event.acceptProposedAction();return True""")
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -534,7 +558,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.12
+          test "$version" = 0.55.13
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
