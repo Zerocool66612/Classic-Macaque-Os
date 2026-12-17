@@ -326,7 +326,7 @@ jobs:
           p=Path('desktop/terminal_app.py');s=p.read_text()
           old="            if QMessageBox.question(self,'Close Terminal','End this shell and its running programs?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return False"
           assert s.count(old)==1
-          p.write_text(s.replace(old,"            from classic_dialogs import question\n            if question(self.d,'Close Terminal','End this shell and its running programs?')!=QMessageBox.Yes:return False"))
+          p.write_text(s.replace(old,"            from classic_dialogs import question\n            answer=question(self.d,'Close Terminal','End this shell and its running programs?') if self.d is not None else QMessageBox.question(self,'Close Terminal','End this shell and its running programs?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)\n            if answer!=QMessageBox.Yes:return False"))
           p=Path('build-desktop-deb.py');s=p.read_text()
           old="        control=root/'DEBIAN';control.mkdir()"
           assert s.count(old)==1
