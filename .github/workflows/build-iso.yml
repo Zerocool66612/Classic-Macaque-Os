@@ -812,22 +812,14 @@ jobs:
               return special_icon(selected) if selected else fallback
           ''')
           # Both file views expose paths even when the packaged icon-building expressions differ.
-          p=Path('desktop/desktop.py');s=p.read_text()
-          start=s.index('    def arrange_icons(self):')
-          end=s.index('\n    def ',start+1)
-          section=s[start:end]
-          needle='\n        for b in self.icons+self.desktop_extras:'
-          assert section.count(needle)==1
-          section=section.replace(needle,"""
-                  for b in self.desktop_extras:
+          edit('desktop/desktop.py','    def arrange_icons(self):',"""    def arrange_icons(self):
+                  for b in getattr(self,'desktop_extras',[]):
                       file_path=b.property('filePath')
                       if file_path:
                           from file_type_icons import file_icon
                           from classic_files import metadata as file_metadata
                           if not file_metadata(self,Path(file_path)).get('icon'):
-                              b.setIcon(file_icon(file_path,b.icon()))
-                  for b in self.icons+self.desktop_extras:""")
-          s=s[:start]+section+s[end:];p.write_text(s)
+                              b.setIcon(file_icon(file_path,b.icon()))""")
           edit('desktop/classic_files.py','def decorate(f):',"""def decorate(f):
               from file_type_icons import kind,special_icon
               for index in range(f.icons.count()):
