@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.16'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.17'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.16 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.17 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -594,6 +594,71 @@ jobs:
           ''')
           compile(p.read_text(),str(p),'exec')
           PY
+      - name: Integrate native multi-format archive extraction
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('iso/packages.txt');p.write_text(p.read_text()+'\nlibarchive-tools\n')
+          p=Path('build-desktop-deb.py');s=p.read_text();assert 'dependencies=' in s
+          p.write_text(s.replace('dependencies=','dependencies=["libarchive-tools"]+',1))
+          p=Path('desktop/archive_tools.py')
+          p.write_text('''from pathlib import Path
+          import tempfile
+          from PySide6.QtCore import QProcess
+          from PySide6.QtWidgets import QProgressDialog,QMessageBox
+
+          SUFFIXES=('.zip','.7z','.7zip','.rar','.tar','.tar.gz','.tgz','.tar.bz2','.tbz2','.tar.xz','.txz','.tar.zst','.cab','.iso','.cpio','.gz','.bz2','.xz','.zst')
+          def is_archive(path):
+              p=Path(path)
+              return p.is_file() and p.name.lower().endswith(SUFFIXES)
+
+          def extract_archive(d,path):
+              path=Path(path).absolute()
+              suffix=next(s for s in sorted(SUFFIXES,key=len,reverse=True) if path.name.lower().endswith(s))
+              name=path.name[:-len(suffix)] or 'Archive'
+              try:
+                  target=Path(tempfile.mkdtemp(prefix=name+'-',dir=path.parent))
+              except OSError as exc:
+                  QMessageBox.warning(d,'Archive Utility',str(exc));return
+              dialog=QProgressDialog('Extracting '+path.name+'…','Cancel',0,0,d)
+              dialog.setWindowTitle('Archive Utility');dialog.setMinimumDuration(0)
+              proc=QProcess(dialog)
+              def finish(code,status):
+                  dialog.close()
+                  if code==0 and status==QProcess.NormalExit:
+                      d.open_finder(target)
+                  else:
+                      QMessageBox.warning(d,'Archive Utility','Extraction did not complete. Partial files may remain in '+str(target)+'\\n'+bytes(proc.readAllStandardError()).decode(errors='replace')[-1500:])
+                  dialog.deleteLater()
+              proc.finished.connect(finish)
+              def failed(error):
+                  if error==QProcess.FailedToStart:
+                      dialog.close();QMessageBox.warning(d,'Archive Utility','The archive extraction utility could not start.');dialog.deleteLater()
+              proc.errorOccurred.connect(failed)
+              dialog.canceled.connect(proc.kill)
+              proc.start('/usr/bin/bsdtar',['-xf',str(path),'-C',str(target),'--no-same-owner','--no-same-permissions','--safe-writes'])
+              dialog.show()
+          ''')
+          compile(p.read_text(),str(p),'exec')
+          # Patch the authoritative extracted package, not the older repository desktop.
+          matches=0
+          for p in Path('desktop').glob('*.py'):
+              if p.name.startswith('test_'):continue
+              s=p.read_text()
+              pattern=r"(?m)^([ ]+)if path\.suffix\.lower\(\)==['\"]\.zip['\"]:"
+              if re.search(pattern,s):
+                  s,n=re.subn(pattern,lambda m:m[1]+"from archive_tools import is_archive,extract_archive\n"+m[1]+"if is_archive(path):return extract_archive(self,path)\n"+m[0],s)
+                  compile(s,str(p),'exec');p.write_text(s);matches+=n
+          assert matches>=1,'Archive open dispatch not found'
+          p=Path('desktop/context_actions.py');s=p.read_text()
+          old='def file_context_menu(self,paths,folder,opener=None,*,owner=None):'
+          assert s.count(old)==1
+          s=s.replace(old,'def _original_file_context_menu(self,paths,folder,opener=None,*,owner=None):')
+          # Keep the public function name used by the desktop mixin.
+          s=s.replace('def _original_file_context_menu(self,paths,folder,opener=None,*,owner=None):','def file_context_menu(self,paths,folder,opener=None,*,owner=None):\n        from archive_tools import is_archive,extract_archive\n        menu=self._archive_base_context_menu(paths,folder,opener,owner=owner)\n        if len(paths)==1 and is_archive(paths[0]):\n            menu.addSeparator();menu.addAction("Extract to New Folder",lambda:extract_archive(self,paths[0]))\n        return menu\n    def _archive_base_context_menu(self,paths,folder,opener=None,*,owner=None):')
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -676,7 +741,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.16
+          test "$version" = 0.55.17
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
