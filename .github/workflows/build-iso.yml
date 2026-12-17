@@ -177,13 +177,11 @@ jobs:
           compile(p.read_text(),str(p),'exec')
           t=Path('desktop/test_panels.py')
           s=t.read_text()
-          old_assert='assert p.menu.height()==27'
+          old_assert='assert p.menu.height()==2'
           new_assert='assert p.menu.height()==27 and p.menu.canvas.isHidden() and p.menu.progress==0'
-          if new_assert not in s:
-              import re
-              s,n=re.subn(r'assert p\.menu\.height\(\)==(?:2|27)(?= and p\.strip\.width\(\)==230)',lambda m:new_assert,s)
-              assert n==1, 'Unexpected panel assertion count: '+str(n)+'\n'+s
-          assert new_assert in s, 'Expected fixed-height panel regression assertion missing: '+s
+          import re
+          s,n=re.subn(r'assert p\.menu\.height\(\)==2\b',lambda m:new_assert,s)
+          assert n==1, 'Expected exactly one collapsed menu assertion: '+str(n)+'\\n'+s
           t.write_text(s)
           compile(t.read_text(),str(t),'exec')
           PY
