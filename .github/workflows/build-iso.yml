@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.07'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.08'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.07 — Stable panel restoration\n\nAvoid unmapping healthy panel surfaces during wake and preserve their geometry. File management, icons and GRUB changes are not included in this interim preview.\n\n"+p.read_text())
+          p.write_text("## 0.55.08 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -231,6 +231,41 @@ jobs:
           compile(t.read_text(),str(t),'exec')
           PY
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
+      - name: Prepare Platinum boot artwork
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct,zlib
+          a=Path('iso/grub-theme')
+          def png(name,w,h,pixel):
+              def chunk(t,d):
+                  return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              raw=b''.join(b'\x00'+bytes(v for x in range(w) for v in pixel(x,y)) for y in range(h))
+              (a/name).write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+          def bg(x,y):
+              v=198+int(24*(1-y/768))+(y%2)*2
+              return (v,v,min(255,v+4))
+          png('background.png',1024,768,bg)
+          png('header.png',640,32,lambda x,y: (255,255,255) if y==0 else (105,105,112) if y==31 else (225-y//2,225-y//2,230-y//2))
+          for prefix in ('panel','select'):
+              for side in ('nw','n','ne','w','c','e','sw','s','se'):
+                  def pixel(x,y):
+                      if (side in ('nw','n','ne') and y==0) or (side in ('nw','w','sw') and x==0):return (255,255,255)
+                      if (side in ('sw','s','se') and y==7) or (side in ('ne','e','se') and x==7):return (90,90,100)
+                      return (53,91,170) if prefix=='select' else (235,235,239)
+                  png(prefix+'_'+side+'.png',8,8,pixel)
+          p=a/'theme.txt';s=p.read_text()
+          s=s.replace('#145264','#d0d0d4').replace('#e4eded','#20202a').replace('#dcf0f0','#34343c').replace('#e0eeee','#34343c').replace('color = "#ffffff"','color = "#20202a"').replace('selected_item_color = "#20202a"','selected_item_color = "#ffffff"')
+          p.write_text(s)
+          # Ship artwork only in desktop updates; existing GRUB configuration already points here.
+          p=Path('build-desktop-deb.py');s=p.read_text()
+          old="        control=root/'DEBIAN';control.mkdir()"
+          assert s.count(old)==1
+          s=s.replace(old,"        runpy.run_path(str(ROOT/'iso/stage-grub.py'))['theme'](root/'boot/grub/themes/macaque')\n"+old)
+          s=s.replace('Does not alter GRUB,','Refreshes existing Macaque GRUB artwork only; does not alter')
+          p.write_text(s)
+          PY
+          python3 iso/test_grub_theme.py
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -313,7 +348,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.07
+          test "$version" = 0.55.08
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
