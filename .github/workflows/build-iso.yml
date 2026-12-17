@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.09'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.10'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.09 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.10 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -311,7 +311,37 @@ jobs:
               finally:
                   if os.path.exists(tmp):os.unlink(tmp)
           """)
+          # Persist one root-owned system appearance for startup consumers.
+          with helper.open('a') as f:
+              f.write("""
+          state=Path('/etc/macaque-startup-theme')
+          fd,tmp=tempfile.mkstemp(dir='/etc')
+          with os.fdopen(fd,'w') as f:f.write(sys.argv[1]+'\\n')
+          os.chmod(tmp,0o644)
+          os.replace(tmp,state)
+          """)
           helper.chmod(0o755)
+          login=Path('iso/wayland/macaque-login.py');s=login.read_text()
+          start=s.index('        theme = QComboBox()')
+          end=s.index('        self.password.setFocus()',start)
+          s=s[:start]+s[end:]
+          start=s.index('THEME_FILE =')
+          end=s.index('DARK_STYLE =',start)
+          s=s[:start]+"""THEME_FILE = Path('/etc/macaque-startup-theme')
+          def login_theme():
+              try:
+                  mode=THEME_FILE.read_text().strip()
+                  return mode if mode in ('classic','light','dark') else 'classic'
+              except OSError:
+                  return 'classic'
+          def set_login_theme(mode):
+              style=DARK_STYLE if mode=='dark' else LIGHT_STYLE
+              if mode=='classic':style=style.replace('#7895a9','#bfc0c6').replace('#ececec','#d8d8dc')
+              QApplication.instance().setStyleSheet(style)
+          
+          """+s[end:]
+          login.write_text(s)
+          compile(s,str(login),'exec')
           p=Path('desktop/desktop.py');s=p.read_text()
           old="        self.preferences_changed.emit('mode',mode)"
           assert s.count(old)==1
@@ -420,7 +450,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.09
+          test "$version" = 0.55.10
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
