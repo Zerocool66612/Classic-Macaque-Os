@@ -1,3 +1,32 @@
+# Macaque Classic
+
+A Linux desktop inspired by the classic desktop era, powered by native Wayland and labwc.
+
+## Latest successful preview — 0.55.20
+
+[Download the ISO, desktop update (.deb), and SHA256 checksums](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.20-slim-build-111) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases) · [Development branch](https://github.com/Zerocool66612/Classic-Macaque-Os/tree/fix/file-management-05505)
+
+The latest successful slim installer is approximately **1.75 GB** (decimal). Existing installations can check **Software Update**, install the desktop package, save work, and log out and back in. The installer remains an experimental preview; back up important files before installing.
+
+### What's changed in the 0.55 series
+
+- Smaller installer ISO and separate desktop update packages.
+- Native Wayland improvements, classic scrollbar styling (including Macaque Web), improved application grid and an **All Apps** shortcut.
+- Better AppImage launch profiles and compatibility, pointer-positioned context menus, Alt+Tab switching, fullscreen handling, and menu bar / Control Strip recovery after locking or sleep.
+- Improved file transfer and download handling, file drag payloads and group selection, LinuxHD discovery, and ZIP/7z archive extraction.
+- Dedicated archive/update icons, improved dialog styling, and consistent appearance settings across the desktop, login, lock screen, GRUB and startup artwork.
+- Account pictures on the native login/lock screen and repeated installer, updater and boot regression checks.
+
+### In development — 0.55.21
+
+The Control Strip App Launcher gains **Add Favorite…**, a searchable picker for built-in and installed Linux apps, and a **Remove Favorite** submenu. Favorites are stored per user and survive reboot. GTK authentication styling is being corrected for readable buttons, disabled/default states and themed borders in Classic, Light and Dark without replacing the system authentication agent.
+
+Once CI completes, the new ISO and checksum-verified .deb will appear in [Releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases). Until then, the 0.55.20 link above is the latest verified build. Physical-machine behavior, full Calamares and UEFI installation still require testing.
+
+---
+
+## Earlier release notes
+
 ## 0.42.3 — Full-screen Install entry screen
 
 [Download the 0.42.3 installer ISO and checksums](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.42.3-preview-build-16) · [Desktop update](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.42.3-desktop-preview)
