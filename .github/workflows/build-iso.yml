@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.13'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.14'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.13 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.14 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -476,6 +476,44 @@ jobs:
                           self.transfer_paths(paths,target,bool(event.modifiers()&Qt.ControlModifier));event.acceptProposedAction();return True""")
           compile(s,str(p),'exec');p.write_text(s)
           PY
+      - name: Render embedded media video frames through Qt painting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/extras.py');s=p.read_text()
+          anchor='class MediaPlayer(QWidget):'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'''class EmbeddedVideoSurface(QWidget):
+              def __init__(self,parent=None):
+                  super().__init__(parent)
+                  from PySide6.QtMultimedia import QVideoSink
+                  from PySide6.QtGui import QImage
+                  self.image=QImage()
+                  self.sink=QVideoSink(self)
+                  self.sink.videoFrameChanged.connect(self.frame)
+                  self.setMinimumSize(160,100)
+              def frame(self,frame):
+                  self.image=frame.toImage()
+                  self.update()
+              def paintEvent(self,event):
+                  from PySide6.QtGui import QPainter,QColor
+                  from PySide6.QtCore import QRect
+                  painter=QPainter(self)
+                  painter.fillRect(self.rect(),QColor('black'))
+                  if not self.image.isNull():
+                      size=self.image.size().scaled(self.size(),Qt.KeepAspectRatio)
+                      target=QRect(0,0,size.width(),size.height())
+                      target.moveCenter(self.rect().center())
+                      painter.drawImage(target,self.image)
+                  painter.end()
+
+          '''+anchor)
+          old='video=QVideoWidget();self.player.setVideoOutput(video);layout.addWidget(video,1)'
+          assert s.count(old)==1
+          s=s.replace(old,'self.video=EmbeddedVideoSurface(self);self.player.setVideoSink(self.video.sink);layout.addWidget(self.video,1)')
+          s=s.replace('            from PySide6.QtMultimediaWidgets import QVideoWidget\n','')
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -558,7 +596,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.13
+          test "$version" = 0.55.14
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
