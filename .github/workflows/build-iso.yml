@@ -185,7 +185,7 @@ jobs:
           s=p.read_text()
           old="zone=height if self.top and not self.auto and not getattr(self,'game_full',False) else -1"
           assert s.count(old)==1
-          p.write_text(s.replace(old,"zone=height if self.top else -1"))
+          p.write_text(s.replace(old,"zone=height if self.top and not getattr(self,'game_full',False) else -1"))
           t=Path('desktop/test_panels.py')
           s=t.read_text()
           old='    assert p.menu.auto==full'
