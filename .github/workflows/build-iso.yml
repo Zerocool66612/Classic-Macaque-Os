@@ -641,6 +641,18 @@ jobs:
               dialog.show()
           ''')
           compile(p.read_text(),str(p),'exec')
+          # Preserve ZIP preview and add explicit extraction to its existing viewer.
+          viewer=Path('desktop/extras.py');vs=viewer.read_text()
+          start=vs.index('class ArchiveViewer(')
+          end=vs.index('\nclass ',start+1)
+          section=vs[start:end]
+          old="    def load(self,path):"
+          assert section.count(old)==1
+          section=section.replace(old,"    def extract_current(self):\n        from archive_tools import extract_archive\n        if getattr(self,'archive_path',None):extract_archive(self.d,self.archive_path)\n    def load(self,path):\n        self.archive_path=path")
+          old='layout.addWidget(self.status)'
+          assert section.count(old)==1
+          section=section.replace(old,old+";extract=QPushButton('Extract to New Folder');extract.clicked.connect(self.extract_current);layout.addWidget(extract)")
+          vs=vs[:start]+section+vs[end:];compile(vs,str(viewer),'exec');viewer.write_text(vs)
           # Patch the authoritative extracted package, not the older repository desktop.
           matches=0
           for p in Path('desktop').glob('*.py'):
@@ -648,7 +660,7 @@ jobs:
               s=p.read_text()
               pattern=r"(?m)^([ ]+)if path\.suffix\.lower\(\)==['\"]\.zip['\"]:"
               if re.search(pattern,s):
-                  s,n=re.subn(pattern,lambda m:m[1]+"from archive_tools import is_archive,extract_archive\n"+m[1]+"if is_archive(path):return extract_archive(self,path)\n"+m[0],s)
+                  s,n=re.subn(pattern,lambda m:m[1]+"from archive_tools import is_archive,extract_archive\n"+m[1]+"if is_archive(path) and path.suffix.lower()!='.zip':return extract_archive(self,path)\n"+m[0],s)
                   compile(s,str(p),'exec');p.write_text(s);matches+=n
           assert matches>=1,'Archive open dispatch not found'
           p=Path('desktop/context_actions.py');s=p.read_text()
