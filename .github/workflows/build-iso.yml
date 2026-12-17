@@ -390,6 +390,24 @@ jobs:
           old='        if paths and self.owner.managed:self.owner.d.transfer_paths(paths,target,bool(e.modifiers()&Qt.ControlModifier));e.acceptProposedAction()'
           assert s.count(old)==1
           s=s.replace(old,"        if paths and all(p.parent==target for p in paths) and not e.modifiers()&Qt.ControlModifier:e.acceptProposedAction()\n"+old.replace('        if','        elif',1))
+          old='    try:return drag.exec(Qt.CopyAction|Qt.MoveAction,Qt.CopyAction)'
+          assert s.count(old)==1
+          s=s.replace(old,"""    from PySide6.QtGui import QFont
+              from PySide6.QtCore import QRect
+              preview=QPixmap(164,78);preview.fill(Qt.transparent)
+              painter=QPainter(preview);painter.setRenderHint(QPainter.Antialiasing)
+              provider=QFileIconProvider()
+              for offset,path in reversed(list(enumerate(paths[:3]))):
+                  icon=provider.icon(QFileInfo(str(path)))
+                  icon.paint(painter,8+offset*7,4+offset*4,40,40)
+              painter.setPen(Qt.NoPen);painter.setBrush(QColor(30,30,30,210))
+              painter.drawRoundedRect(2,49,160,25,5,5)
+              painter.setPen(QColor('white'));painter.setFont(QFont('Sans Serif',9))
+              label=paths[0].name if len(paths)==1 else f'{len(paths)} files'
+              painter.drawText(QRect(7,49,150,25),Qt.AlignCenter,painter.fontMetrics().elidedText(label,Qt.ElideMiddle,150))
+              painter.end();drag.setPixmap(preview);drag.setHotSpot(QPoint(12,12))
+              try:return drag.exec(Qt.CopyAction|Qt.MoveAction,Qt.CopyAction)""")
+          s=s.replace('from PySide6.QtCore import QUrl','from PySide6.QtCore import QUrl,QFileInfo')
           compile(s,str(p),'exec');p.write_text(s)
           PY
       - name: Test Macaque Web scrollbars in Chrome
