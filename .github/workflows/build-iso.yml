@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.08'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.09'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.08 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.09 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -266,6 +266,78 @@ jobs:
           p.write_text(s)
           PY
           python3 iso/test_grub_theme.py
+      - name: Integrate automatic startup appearance and terminal dialog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          a=Path('iso/grub-theme')
+          # GRUB loads a stable theme path. Only a fixed allowlisted artwork set is replaced.
+          for mode in ('classic','light','dark'):
+              dest=Path('desktop/boot-themes')/mode
+              dest.mkdir(parents=True,exist_ok=True)
+              for p in a.iterdir():
+                  if p.suffix=='.png' or p.name=='theme.txt':shutil.copy2(p,dest/p.name)
+              if mode!='classic':
+                  from PIL import Image,ImageOps
+                  for p in dest.glob('*.png'):
+                      if p.name.startswith(('background','header','panel_')):
+                          im=Image.open(p).convert('RGB')
+                          im=ImageOps.colorize(ImageOps.grayscale(im), '#101217' if mode=='dark' else '#aeb5c0', '#454952' if mode=='dark' else '#ffffff')
+                          im.save(p)
+                  p=dest/'theme.txt';s=p.read_text()
+                  if mode=='dark':
+                      s=s.replace('#d0d0d4','#22252b').replace('#20202a','#eeeeee').replace('#34343c','#dddddd')
+                  else:s=s.replace('#d0d0d4','#f3f4f6')
+                  p.write_text(s)
+          helper=Path('desktop/boot-theme-helper')
+          helper.write_text("""#!/usr/bin/python3 -I
+          import os,sys,shutil,tempfile
+          from pathlib import Path
+          if os.geteuid()!=0 or len(sys.argv)!=2 or sys.argv[1] not in ('classic','light','dark'):sys.exit(2)
+          if not Path('/etc/macaque-installed').is_file() or Path('/etc/macaque-live').exists():sys.exit(0)
+          src=Path('/opt/macaque-classic/boot-themes')/sys.argv[1]
+          dst=Path('/boot/grub/themes/macaque')
+          if not dst.is_dir() or dst.is_symlink():sys.exit(1)
+          for p in src.iterdir():
+              if p.name!='theme.txt' and p.suffix!='.png':continue
+              fd,tmp=tempfile.mkstemp(dir=dst)
+              try:
+                  with os.fdopen(fd,'wb') as f:f.write(p.read_bytes())
+                  os.chmod(tmp,0o644)
+                  os.replace(tmp,dst/p.name)
+              finally:
+                  if os.path.exists(tmp):os.unlink(tmp)
+          """)
+          helper.chmod(0o755)
+          p=Path('desktop/desktop.py');s=p.read_text()
+          old="        self.preferences_changed.emit('mode',mode)"
+          assert s.count(old)==1
+          s=s.replace(old,old+"""
+                  from pathlib import Path
+                  helper=Path('/opt/macaque-classic/boot-theme-helper')
+                  if helper.is_file() and Path('/etc/macaque-installed').is_file() and not Path('/etc/macaque-live').exists():
+                      from PySide6.QtCore import QProcess
+                      QProcess.startDetached('/usr/bin/pkexec',[str(helper),mode])
+          """.rstrip())
+          p.write_text(s)
+          p=Path('desktop/terminal_app.py');s=p.read_text()
+          old="            if QMessageBox.question(self,'Close Terminal','End this shell and its running programs?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return False"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,"            from classic_dialogs import question\n            if question(self.d,'Close Terminal','End this shell and its running programs?')!=QMessageBox.Yes:return False"))
+          p=Path('build-desktop-deb.py');s=p.read_text()
+          old="        control=root/'DEBIAN';control.mkdir()"
+          assert s.count(old)==1
+          s=s.replace(old,"""        policy=root/'usr/share/polkit-1/actions/org.macaque.boot-theme.policy'
+                  policy.parent.mkdir(parents=True,exist_ok=True)
+                  policy.write_text('<policyconfig><action id="org.macaque.boot-theme"><description>Change Macaque startup appearance</description><message>Authentication is required to change startup appearance</message><defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults><annotate key="org.freedesktop.policykit.exec.path">/opt/macaque-classic/boot-theme-helper</annotate></action></policyconfig>')
+                  control=root/'DEBIAN';control.mkdir()""")
+          p.write_text(s)
+          for p in (Path('desktop/desktop.py'),Path('desktop/terminal_app.py'),Path('build-desktop-deb.py'),helper):
+              compile(p.read_text(),str(p),'exec')
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -348,7 +420,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.08
+          test "$version" = 0.55.09
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
