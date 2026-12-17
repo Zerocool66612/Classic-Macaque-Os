@@ -2,21 +2,31 @@
 
 Macaque Classic is a Debian 13 Linux desktop inspired by Mac OS 9. It has its own desktop shell, file manager and Control Strip, built around a Wayland session with labwc.
 
-## Download Macaque Classic 0.55.04
+## Download Macaque Classic 0.55.20
 
-**[Download the installer ISO · 1.63 GiB · 64-bit PC (amd64)](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic-0.55.04-installer-20261216-174046.iso)**
+**[Download the installer ISO · 1.63 GiB · 64-bit PC (amd64)](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.20-slim-build-111/macaque-classic-0.55.20-installer-20261217-232755.iso)**
 
-[ISO checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic-0.55.04-installer-20261216-174046.iso.sha256) · [Build 79 release notes and test results](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.04-slim-build-79) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases)
+[ISO checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.20-slim-build-111/macaque-classic-0.55.20-installer-20261217-232755.iso.sha256) · [Build 111 release notes and test results](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.20-slim-build-111) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases)
 
 This slim installer is an **experimental preview**. The automated BIOS boot check passed. Full Calamares installation, UEFI installation and physical laptop testing still require manual verification.
 
-Already running Macaque Classic? Open **Software Update** to check for desktop updates. The [0.55.04 desktop package](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic_0.55.04_amd64.deb) and its [checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.04-slim-build-79/macaque-classic_0.55.04_amd64.deb.sha256) are also available separately.
+Already running Macaque Classic? Open **Software Update** to check for desktop updates. The [0.55.20 desktop package](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.20-slim-build-111/macaque-classic_0.55.20_amd64.deb) and its [checksum](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/download/v0.55.20-slim-build-111/macaque-classic_0.55.20_amd64.deb.sha256) are also available separately.
 
-## What’s new in 0.55.04
+## What’s new in the 0.55 series
 
-- The Applications folder displays its icon grid again.
-- Opening Applications clears filters carried over from other folders.
-- The **All Apps** shortcut shows installed Linux applications.
+- Smaller installer ISO and separate checksum-verified desktop update packages.
+- Native Wayland refinements, the restored Applications icon grid and an **All Apps** shortcut for installed Linux applications.
+- Classic-style scrollbars, including Macaque Web, and improved AppImage launch profiles.
+- Better context-menu positioning, Alt+Tab window switching, Steam fullscreen handling, and menu bar / Control Strip recovery after lock or sleep.
+- Improved file transfer and download handling, group drag payloads, LinuxHD discovery, and ZIP/7z archive extraction.
+- Dedicated archive and update icons, improved dialog styling, and Classic, Light and Dark appearance settings for the desktop, boot artwork, login and lock screen.
+- Account portraits on login and lock screens and expanded automated installer/updater regression checks.
+
+### In development: 0.55.21
+
+The [development branch](https://github.com/Zerocool66612/Classic-Macaque-Os/tree/fix/file-management-05505) adds a searchable **Add Favorite…** picker to the Control Strip App Launcher, a **Remove Favorite** submenu, persistent per-user favorites, and improved GTK authentication button contrast. The original system authentication agent and policies are retained.
+
+These changes are being built and tested; the 0.55.20 preview above remains the latest published download until the new package and ISO pass CI.
 
 ## Explore the desktop
 
@@ -31,7 +41,7 @@ Already running Macaque Classic? Open **Software Update** to check for desktop u
 3. Boot the live desktop and check your graphics, network, sound and input devices. Back up your files before installing and double-check the target disk.
 
 ```sh
-sha256sum -c macaque-classic-0.55.04-installer-20261216-174046.iso.sha256
+sha256sum -c macaque-classic-0.55.20-installer-20261217-232755.iso.sha256
 ```
 
 ## Feedback and testing
