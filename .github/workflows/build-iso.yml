@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.11'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.12'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.11 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.12 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -410,6 +410,48 @@ jobs:
           s=s.replace('from PySide6.QtCore import QUrl','from PySide6.QtCore import QUrl,QFileInfo')
           compile(s,str(p),'exec');p.write_text(s)
           PY
+      - name: Add classic busy cursor choices
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/mouse_tools.py');s=p.read_text()
+          anchor='class BeachballAnimator:'
+          assert anchor in s
+          s=s.replace(anchor,'''def retro_busy_frame(angle,style):
+              canvas=QPixmap(32,32);canvas.fill(Qt.transparent)
+              painter=QPainter(canvas)
+              painter.setPen(QPen(QColor('#111111'),2));painter.setBrush(QColor('#ffffff'))
+              if style=='Classic Wristwatch':
+                  painter.drawRect(12,1,8,30);painter.drawEllipse(5,5,22,22)
+                  painter.drawLine(16,16,16,9)
+                  import math
+                  a=math.radians(angle)
+                  painter.drawLine(16,16,16+round(8*math.sin(a)),16-round(8*math.cos(a)))
+              else:
+                  from PySide6.QtGui import QPolygon
+                  painter.drawPolygon(QPolygon([QPoint(7,4),QPoint(25,4),QPoint(17,16),QPoint(25,28),QPoint(7,28),QPoint(15,16)]))
+                  painter.setBrush(QColor('#111111'))
+                  level=angle//24%7
+                  painter.drawRect(12,7,8,max(1,7-level))
+                  painter.drawRect(12,26-level,8,max(1,level))
+              painter.end();return QCursor(canvas,16,16)
+
+          '''+anchor)
+          s=s.replace("cursor=beachball_frame(self.angle);self.last_key=cursor.pixmap().cacheKey()","style=self.app.property('macaqueBusyStyle') or 'Rainbow Beachball'\n        cursor=retro_busy_frame(self.angle,style) if style in ('Classic Wristwatch','Retro Hourglass') else beachball_frame(self.angle);self.last_key=cursor.pixmap().cacheKey()")
+          anchor="        layout.addWidget(QLabel('Pointer style'))"
+          assert anchor in s
+          s=s.replace(anchor,anchor+"""
+                  busy=QComboBox();busy.addItems(['Rainbow Beachball','Classic Wristwatch','Retro Hourglass'])
+                  busy.setCurrentText(d.state.get('busy_style','Rainbow Beachball'))
+                  busy.currentTextChanged.connect(lambda value:(QApplication.instance().setProperty('macaqueBusyStyle',value),self.save('busy_style',value)))
+                  layout.addWidget(QLabel('Busy cursor'));layout.addWidget(busy)""")
+          compile(s,str(p),'exec');p.write_text(s)
+          p=Path('desktop/desktop.py');s=p.read_text()
+          anchor="        from mouse_tools import mouse_cursor"
+          assert anchor in s
+          s=s.replace(anchor,"        QApplication.instance().setProperty('macaqueBusyStyle',self.state.get('busy_style','Rainbow Beachball'))\n"+anchor)
+          compile(s,str(p),'exec');p.write_text(s)
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -492,7 +534,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.11
+          test "$version" = 0.55.12
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
