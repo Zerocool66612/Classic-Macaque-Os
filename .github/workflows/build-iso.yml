@@ -177,8 +177,12 @@ jobs:
           compile(p.read_text(),str(p),'exec')
           t=Path('desktop/test_panels.py')
           s=t.read_text()
-          assert s.count('assert p.menu.height()==2')==1
-          t.write_text(s.replace('assert p.menu.height()==2','assert p.menu.height()==27 and p.menu.canvas.isHidden() and p.menu.progress==0'))
+          old_assert='assert p.menu.height()==2'
+          new_assert='assert p.menu.height()==27 and p.menu.canvas.isHidden() and p.menu.progress==0'
+          if old_assert in s and new_assert not in s:
+              s=s.replace(old_assert,new_assert)
+          assert new_assert in s, 'Expected fixed-height panel regression assertion missing: '+s
+          t.write_text(s)
           compile(t.read_text(),str(t),'exec')
           PY
           python3 -m py_compile iso/wayland/macaque-login.py desktop/power_panel.py desktop/desktop.py desktop/theme.py build-desktop-deb.py
