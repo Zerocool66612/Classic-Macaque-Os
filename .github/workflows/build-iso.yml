@@ -1,5 +1,5 @@
 name: Build Macaque Classic installer ISO
-# Verify first-click fullscreen and safe Back/Escape before building the installer.
+# Rebuild 0.55.05 with the fixed-height panel regression correction; retain all publication checks.
 on:
   workflow_dispatch:
   push:
