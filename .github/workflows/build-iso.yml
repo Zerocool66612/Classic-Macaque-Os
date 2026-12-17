@@ -811,9 +811,23 @@ jobs:
               selected=kind(path)
               return special_icon(selected) if selected else fallback
           ''')
-          edit('desktop/desktop.py',"b.setIcon(icon('folder' if path.is_dir() else 'note'))","b.setIcon(__import__('file_type_icons').file_icon(path,icon('folder' if path.is_dir() else 'note')))")
-          edit('desktop/applications.py','QListWidgetItem(icon(kind),name)',"QListWidgetItem(__import__('file_type_icons').file_icon(p,icon(kind)),name)")
-          edit('desktop/applications.py','row.setIcon(0,icon(kind))',"row.setIcon(0,__import__('file_type_icons').file_icon(p,icon(kind)))")
+          # Both file views expose paths even when the packaged icon-building expressions differ.
+          edit('desktop/desktop.py','        for b in self.icons+self.desktop_extras:',"""        for b in self.icons+self.desktop_extras:
+                      file_path=b.property('filePath')
+                      if file_path:
+                          from file_type_icons import file_icon
+                          from classic_files import metadata as file_metadata
+                          if not file_metadata(self,Path(file_path)).get('icon'):
+                              b.setIcon(file_icon(file_path,b.icon()))""")
+          edit('desktop/classic_files.py','def decorate(f):',"""def decorate(f):
+              from file_type_icons import kind,special_icon
+              for index in range(f.icons.count()):
+                  item=f.icons.item(index);path=item.data(Qt.UserRole)
+                  selected=kind(path) if path else None
+                  if selected:
+                      item.setIcon(special_icon(selected))
+                      row=f.list.topLevelItem(index)
+                      if row is not None:row.setIcon(0,special_icon(selected))""")
           # GTK authentication continues to use the original polkit agent and trusted PAM paths.
           Path('desktop/appearance_sync.py').write_text('''import os, subprocess, configparser, tempfile, json
           from pathlib import Path
@@ -969,7 +983,7 @@ jobs:
           '''+needle)
           p.write_text(s)
           # Validate executable source and preserve previous checks.
-          for filename in ('desktop/archive_tools.py','desktop/classic_dialogs.py','desktop/file_type_icons.py','desktop/appearance_sync.py','desktop/desktop.py','desktop/applications.py','desktop/wayland_session.py','desktop/boot-theme-helper','iso/stage-wayland.py','build-desktop-deb.py'):
+          for filename in ('desktop/archive_tools.py','desktop/classic_dialogs.py','desktop/file_type_icons.py','desktop/appearance_sync.py','desktop/desktop.py','desktop/applications.py','desktop/classic_files.py','desktop/wayland_session.py','desktop/boot-theme-helper','iso/stage-wayland.py','build-desktop-deb.py'):
               ast.parse(Path(filename).read_text(),filename)
           assert '--no-same-owner' in Path('desktop/archive_tools.py').read_text()
           assert '--safe-writes' in Path('desktop/archive_tools.py').read_text()
