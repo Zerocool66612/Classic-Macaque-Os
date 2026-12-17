@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.05'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.06'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.05 — Slim desktop preview\n\nFixed-height menu bar to prevent desktop movement during auto-hide. File management, icons and GRUB changes are not included in this interim preview.\n\n"+p.read_text())
+          p.write_text("## 0.55.06 — Stable panel restoration\n\nAvoid unmapping healthy panel surfaces during wake and preserve their geometry. File management, icons and GRUB changes are not included in this interim preview.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -167,6 +167,24 @@ jobs:
           python3 refresh/refine.py
           python3 refresh/everyday.py
           python3 refresh/app_grid.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/panels.py')
+          s=p.read_text()
+          old='            host.hide()\n            host.last=None'
+          new='            if host.isVisible() and host.windowHandle().isExposed():\n                continue\n            host.hide()\n            host.last=None'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          t=Path('desktop/test_panels.py')
+          s=t.read_text()
+          anchor='    assert p.strip.childAt(55,15) is d.strip\n'
+          assert anchor in s
+          pos=s.rfind(anchor)+len(anchor)
+          s=s[:pos]+('    with patch.object(p.menu,"hide",wraps=p.menu.hide) as menu_hide, patch.object(p.strip,"hide",wraps=p.strip.hide) as strip_hide:\n        p.restore()\n        menu_hide.assert_not_called()\n        strip_hide.assert_not_called()\n    assert p.strip.last[:2]==(48,130)\n')+s[pos:]
+          t.write_text(s)
+          compile(p.read_text(),str(p),'exec')
+          compile(t.read_text(),str(t),'exec')
+          PY
           python3 - <<'PY'
           from pathlib import Path
           p=Path('desktop/panels.py')
@@ -268,7 +286,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.05
+          test "$version" = 0.55.06
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
