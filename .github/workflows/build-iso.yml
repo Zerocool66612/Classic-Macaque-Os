@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.15'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.16'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -156,7 +156,7 @@ jobs:
           p=Path("build-desktop-deb.py")
           p.write_text(p.read_text().replace("dependencies=[", "dependencies="+repr(deps)+"+[",1))
           p=root/"CHANGELOG.md"
-          p.write_text("## 0.55.15 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
+          p.write_text("## 0.55.16 — Platinum startup theme\n\nRefresh GRUB artwork and menu styling while retaining existing boot entries and panel stability fixes.\n\n"+p.read_text())
           PY
           python3 refresh/prepare.py
           python3 refresh/install_panels.py
@@ -543,6 +543,57 @@ jobs:
                   refresh_avatar()''')
           compile(s,str(p),'exec');p.write_text(s)
           PY
+      - name: Discover unmounted data volumes and repair startup theme guard
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('desktop/boot-theme-helper');s=p.read_text()
+          old="if not Path('/etc/macaque-installed').is_file() or Path('/etc/macaque-live').exists():sys.exit(0)"
+          assert s.count(old)==1
+          s=s.replace(old,"if Path('/etc/macaque-live').exists():sys.exit(2)\nif not Path('/etc/macaque-installed').is_file() and not (Path('/opt/macaque-classic/desktop.py').is_file() and Path('/usr/share/wayland-sessions/macaque.desktop').is_file()):sys.exit(2)")
+          compile(s,str(p),'exec');p.write_text(s)
+          p=Path('desktop/desktop.py');s=p.read_text()
+          s=s.replace("helper.is_file() and Path('/etc/macaque-installed').is_file() and not Path('/etc/macaque-live').exists()","helper.is_file() and not Path('/etc/macaque-live').exists()")
+          old='        for title,kind,callback in entries:'
+          assert s.count(old)==1
+          s=s.replace(old,"        from desktop_volumes import volume_entries\n        entries[-1:-1]=volume_entries(self)\n"+old)
+          compile(s,str(p),'exec');p.write_text(s)
+          p=Path('desktop/desktop_volumes.py')
+          p.write_text('''import json, subprocess
+          from pathlib import Path
+          from PySide6.QtCore import QProcess
+          from PySide6.QtWidgets import QMessageBox
+
+          def volumes():
+              try:
+                  data=json.loads(subprocess.check_output(['lsblk','-J','-p','-o','NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS'],timeout=3))
+              except (OSError,ValueError,subprocess.SubprocessError):return []
+              def walk(items):
+                  for item in items:
+                      yield item
+                      yield from walk(item.get('children',[]))
+              return [v for v in walk(data['blockdevices']) if v.get('fstype') in ('ext4','ext3','ext2','btrfs','xfs','ntfs','exfat','vfat') and v.get('uuid') and not any(m and (m=='/' or m.startswith('/boot')) for m in (v.get('mountpoints') or []))]
+
+          def open_volume(d,uuid):
+              v=next((v for v in volumes() if v['uuid']==uuid),None)
+              if not v:return
+              mounts=[m for m in (v.get('mountpoints') or []) if m]
+              if mounts:d.open_finder(Path(mounts[0]));return
+              proc=QProcess(d)
+              def done(code,status):
+                  current=next((v for v in volumes() if v['uuid']==uuid),None)
+                  mounts=[m for m in ((current or {}).get('mountpoints') or []) if m]
+                  if mounts:d.open_finder(Path(mounts[0]))
+                  else:QMessageBox.warning(d,'Mount volume',bytes(proc.readAllStandardError()).decode(errors='replace') or 'Unable to mount volume.')
+                  proc.deleteLater()
+              proc.finished.connect(done)
+              proc.start('/usr/bin/udisksctl',['mount','-b',v['name']])
+
+          def volume_entries(d):
+              return [(v.get('label') or v['uuid'],'disk',lambda uuid=v['uuid']:open_volume(d,uuid)) for v in volumes()]
+          ''')
+          compile(p.read_text(),str(p),'exec')
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -625,7 +676,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.15
+          test "$version" = 0.55.16
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
