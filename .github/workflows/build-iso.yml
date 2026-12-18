@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.21'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.22'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1251,6 +1251,14 @@ jobs:
           p=Path("desktop/CHANGELOG.md")
           p.write_text("## 0.55.21 — Control Strip Favorites and authentication contrast\n\nAdd a searchable favorite picker for Macaque and installed Linux apps, persistent favorites, removal from the launcher menu, and high-contrast GTK authentication buttons. The system authentication agent and policies are unchanged.\n\n".replace("\\n","\n")+p.read_text())
           PY
+      - name: Apply OpenShot XWayland launch compatibility (0.55.22)
+        run: |
+          python3 refresh/install_openshot_compat.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("desktop/CHANGELOG.md")
+          p.write_text("## 0.55.22 — OpenShot launch compatibility\n\nLaunch the installed native OpenShot editor using its XWayland Qt backend from All Apps, desktop shortcuts and Control Strip favorites. Other Linux applications keep their existing launch path.\n\n"+p.read_text())
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1333,7 +1341,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.21
+          test "$version" = 0.55.22
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
