@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.22'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.23'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -930,8 +930,8 @@ jobs:
           p.write_text(s)
           # Package both GTK and lock screen variants; do not touch PAM, greetd protocol or lock fallback.
           palette={'classic':('#d6d6d6','#cccccc','#ffffff','#202020','#808080','#ffffff'),
-                   'light':('#e8ebed','#dce2e7','#ffffff','#26323d','#86949f','#ffffff'),
-                   'dark':('#292d35','#383e48','#20242b','#eeeeee','#646d7a','#606975')}
+                   'light':('#d9dcd9','#e6e9e6','#fafcf9','#17241f','#75847c','#ffffff'),
+                   'dark':('#292f33','#343c41','#1c2327','#e7efea','#526269','#596a70')}
           for mode,(window,panel,base,fg,border,edge) in palette.items():
               css=f'''@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
           window,dialog,.background {{background-color:{window};color:{fg};}}
@@ -1259,6 +1259,14 @@ jobs:
           p=Path("desktop/CHANGELOG.md")
           p.write_text("## 0.55.22 — OpenShot launch compatibility\n\nLaunch the installed native OpenShot editor using its XWayland Qt backend from All Apps, desktop shortcuts and Control Strip favorites. Other Linux applications keep their existing launch path.\n\n"+p.read_text())
           PY
+      - name: Synchronize installed native Linux application themes (0.55.23)
+        run: |
+          python3 refresh/install_native_app_theme.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("desktop/CHANGELOG.md")
+          p.write_text("## 0.55.23 — Native Linux application theme bridge\n\nUse the desktop appearance for compatible native GTK and Qt applications, including standard dialogs. Preserve OpenShot XWayland compatibility and user opt-outs. Apps with custom themes can still override native colors.\n\n"+p.read_text())
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1341,7 +1349,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.22
+          test "$version" = 0.55.23
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
