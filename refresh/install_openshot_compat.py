@@ -1,18 +1,21 @@
-"""Apply the scoped OpenShot profile to the package-derived Linux launcher."""
+"""Apply the scoped OpenShot profile to the package-derived 0.54.15 Linux launcher."""
 from pathlib import Path
 import shutil,ast
 
 p=Path('desktop/linux_apps.py')
 s=p.read_text()
-anchor="    if not shutil.which('gio'):return d.error('The Linux application launcher (gio) is unavailable.')"
-assert s.count(anchor)==1,'Linux app launcher changed; inspect before patching'
-s=s.replace(anchor,'''    from linux_app_compat import openshot_command
-    command=openshot_command(item)
-    if command:
-        ok,_=QProcess.startDetached(command[0],command[1:])
-        if not ok:d.error('Could not start OpenShot with XWayland.')
-        return
-'''+anchor)
+anchor="""    game=None if files else steam_target546(item,env)
+    if game:
+"""
+assert s.count(anchor)==1,'Package-derived launch dispatcher changed; inspect before patching'
+s=s.replace(anchor,"""    game=None if files else steam_target546(item,env)
+    from linux_app_compat import openshot_target
+    openshot=openshot_target(item,env,files)
+    if openshot:
+        env['QT_QPA_PLATFORM']='xcb'
+        program,args=openshot
+    elif game:
+""")
 ast.parse(s);p.write_text(s)
 shutil.copyfile('refresh/linux_app_compat.py','desktop/linux_app_compat.py')
 shutil.copyfile('refresh/test_openshot_compat.py','desktop/test_openshot_compat.py')

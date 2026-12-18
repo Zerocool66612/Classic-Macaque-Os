@@ -3,8 +3,8 @@ import configparser
 from pathlib import Path
 import shlex,shutil
 
-def openshot_command(item):
-    """Use XWayland for the Debian OpenShot Qt launcher, not Flatpak/AppImage."""
+def openshot_target(item,env,files):
+    """Use the Debian OpenShot Qt launcher, not Flatpak/AppImage."""
     path=Path(item.get('path',''))
     if 'openshot' not in path.name.casefold() or 'flatpak' in path.parts:
         return None
@@ -16,6 +16,6 @@ def openshot_command(item):
         return None
     if not any(Path(token).name=='openshot-qt' for token in command):
         return None
-    executable=shutil.which('openshot-qt')
+    executable=shutil.which('openshot-qt',path=env.get('PATH'))
     if not executable:return None
-    return ['/usr/bin/env','QT_QPA_PLATFORM=xcb',executable]
+    return executable,list(files)
