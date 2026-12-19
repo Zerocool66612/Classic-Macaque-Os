@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.23'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.24'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1267,6 +1267,15 @@ jobs:
           p=Path("desktop/CHANGELOG.md")
           p.write_text("## 0.55.23 — Native Linux application theme bridge\n\nUse the desktop appearance for compatible native GTK and Qt applications, including standard dialogs. Preserve OpenShot XWayland compatibility and user opt-outs. Apps with custom themes can still override native colors.\n\n"+p.read_text())
           PY
+      - name: Integrate standard file drag and background transfers (0.55.24)
+        run: |
+          python3 refresh/install_file_drag.py
+          (cd desktop && QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_file_drag_compat.py)
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("desktop/CHANGELOG.md")
+          p.write_text("## 0.55.24 — Native file drag and background transfers\n\nKeep Macaque Files and its desktop icons. Accept standard local file URLs, retain multi-file selections, support drag-copy between ordinary Home folders and Macaque HD, and avoid opening File Transfer Center automatically. Keep protected folders and Trash safeguards. Add native file-drag regression coverage.\n\n"+p.read_text())
+          PY
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1349,7 +1358,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.23
+          test "$version" = 0.55.24
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
