@@ -22,3 +22,53 @@ dialog.range-dialog{width:920px;max-width:calc(100vw - 28px);max-height:94vh;bac
 @media(max-width:1370px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1120px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:490px){.range-dialog .modal-body{padding:8px}.range-meter strong{font-size:16px}.range-meter span{font-size:10px}}
+
+/* Single-screen desktop cabinet. Only very narrow browser previews scroll. */
+.recovered-route{display:flex;align-items:center;gap:10px;margin-top:9px}
+.recovered-route span{font-size:12px;color:var(--green);font-weight:700}
+.page-controls{align-items:center;justify-content:center}.page-counter{font-size:12px;color:var(--muted)}
+@media(min-width:620px){
+ html,body{height:100%;overflow:hidden}
+ body{display:flex;flex-direction:column}
+ .topbar{flex:0 0 auto;min-height:48px;height:50px;padding:0 16px;gap:8px}
+ .topbar nav{gap:2px}.topbar .quiet{padding:6px 8px}.brand{font-size:19px;gap:8px}.brand-symbol{width:29px;height:29px;font-size:20px}
+ .game-stage{flex:1;min-height:0;position:relative;overflow:hidden}
+ .shell{position:absolute;top:0;left:50%;width:var(--fit-width,100%);max-width:none;margin:0;padding:12px 18px 14px;transform-origin:top center;transform:translateX(-50%) scale(var(--fit-scale,1))}
+ .setup-view{max-width:1120px}
+ .setup-hero{height:clamp(165px,25vh,300px)}
+ .hero-text{padding:22px 30px}.hero-text h1{font-size:clamp(35px,4.5vw,58px)}.hero-text p:last-child{margin-top:8px}
+ .scene-caption{bottom:12px;right:12px}
+ .setup-card{margin-top:10px;padding:14px 18px}.setup-heading{flex-wrap:nowrap}.setup-heading h2{font-size:24px}
+ .setup-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 14px;margin:10px 0}
+ .route-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.route-option{padding:9px}.route-option[aria-pressed=true]{padding:8px}
+ .setup-actions{margin-top:10px;flex-wrap:nowrap}
+ .play-head{margin:0 0 9px;align-items:center;flex-wrap:nowrap}.play-head h1{font-size:28px}.play-head .eyebrow{margin-bottom:3px}
+ .dashboard{grid-template-columns:minmax(0,2.4fr) minmax(250px,1fr);gap:9px}
+ .left-column,.right-column{display:flex;flex-direction:column;gap:9px;min-width:0}
+ .trail-hero{height:clamp(150px,27vh,310px)}
+ .scene-top,.scene-bottom{left:14px;right:14px}.scene-top{top:10px}.scene-bottom{bottom:12px}.scene-bottom h2{font-size:25px}
+ .panel{padding:10px 12px}.panel-title{margin-bottom:7px}.panel-title h2{font-size:17px}
+ .route-track{height:21px}.route-line,.route-fill{top:9px}.route-dot{top:4px}.route-dot.current{top:1.5px}.route-labels{font-size:10px}.route-labels span:nth-child(even){display:block}
+ .stats{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.stat{padding:6px}.stat-label{font-size:10px;gap:3px}.stat-value{font-size:16px}.stat-value small{font-size:9px;margin-left:2px}
+ .travel-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.25fr);gap:6px}
+ .action-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+ .action-grid .button,.travel-controls .button{min-height:31px;padding:6px 8px}
+ input,select{min-height:31px;padding:5px 7px}label{gap:3px}
+ .inline-note{margin-top:7px;font-size:11px}
+ .crew{grid-template-columns:28px minmax(0,1fr) auto;padding:6px 0;gap:6px}
+ .avatar{width:28px;height:28px;font-size:14px}.crew-status{font-size:10px}.crew-name{font-size:12px;overflow-wrap:anywhere}.crew .bar{margin-top:3px;height:5px}
+ .morale{margin-top:7px;padding-top:7px}
+ .report-panel .report{max-height:none;overflow:visible;gap:8px}
+ .strategy p{margin-top:4px}
+ dialog{position:fixed;top:50%;left:50%;right:auto;bottom:auto;max-height:none;margin:0;overflow:visible;transform-origin:center;transform:translate(-50%,-50%) scale(var(--dialog-fit,1))}
+ dialog.range-dialog{max-height:none}
+ .modal-header{position:static;padding:10px 16px}.modal-body{padding:12px 16px 14px}
+ .modal-body .report{max-height:none;overflow:visible}
+ .market-row,.slot-row,.cheat-row{padding:7px 0}.choice{padding:9px 12px;margin-bottom:6px}
+ .range-canvas{max-height:none;height:auto;aspect-ratio:480/260}
+}
+@media(min-width:620px) and (max-width:1120px){
+ .topbar{flex-wrap:wrap;height:auto;min-height:48px;padding:5px 12px}
+ .topbar nav{justify-content:flex-end;flex-wrap:wrap}
+ .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

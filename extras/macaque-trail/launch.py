@@ -47,8 +47,18 @@ def main():
     if hasattr(page,'permissionRequested'):page.permissionRequested.connect(lambda permission:permission.deny())
     else:page.featurePermissionRequested.connect(lambda origin,feature:page.setFeaturePermission(origin,feature,QWebEnginePage.PermissionPolicy.PermissionDeniedByUser))
     window.setCentralWidget(view);window.setMinimumSize(620,480);window.resize(1360,900)
-    full=QShortcut(QKeySequence('F11'),window);full.activated.connect(lambda:window.showNormal() if window.isFullScreen() else window.showFullScreen())
-    esc=QShortcut(QKeySequence('Escape'),window);esc.activated.connect(lambda:window.showNormal() if window.isFullScreen() else None)
+    previous_maximized=True
+    def leave_fullscreen():
+        if window.isFullScreen():
+            window.showMaximized() if previous_maximized else window.showNormal()
+    def toggle_fullscreen():
+        nonlocal previous_maximized
+        if window.isFullScreen():leave_fullscreen()
+        else:
+            previous_maximized=window.isMaximized()
+            window.showFullScreen()
+    full=QShortcut(QKeySequence('F11'),window);full.activated.connect(toggle_fullscreen)
+    esc=QShortcut(QKeySequence('Escape'),window);esc.activated.connect(leave_fullscreen)
     # Escape stays available to the web dialog unless native fullscreen is active.
     esc.setEnabled(False)
     from PySide6.QtCore import QEvent,QObject
@@ -58,6 +68,6 @@ def main():
             return False
     monitor=FullscreenFilter(window);window.installEventFilter(monitor)
     view.load(QUrl.fromLocalFile(str(GAME/'index.html')))
-    window.show()
+    window.showMaximized()
     return app.exec()
 if __name__=='__main__':sys.exit(main())

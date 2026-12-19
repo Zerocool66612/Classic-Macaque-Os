@@ -54,6 +54,9 @@
   EVENTS.moonlitAttack={title:'The silver moon rises',text:'A werewolf blocks a narrow ravine, while distant silhouettes circle the wagon.',choices:[['Trade supplies for passage (8 food, 4 water)','Leave a diversion and guide the crew to safety.'],['Take the ridge trail','A difficult climb under the moon.']]};
   EVENTS.tremblingSands={title:'The ground is alive',text:'Rippled sand surrounds the wagon. A giant armored Sandmaw surfaces beside a wheel.',choices:[['Leave a rattling spare part','Spend one spare part on a moving decoy.'],['Escape to bare rock','Risk injuries and wagon damage.']]};
   EVENTS.burrowAmbush={title:'Beneath the salt crust',text:'A group of enormous burrowers is closing in. Their ridged crowns briefly appear above the sand.',choices:[['Abandon a food crate (12 lb)','Lure the creatures away while the wagon escapes.'],['Race across the basin','Save supplies, but risk a rough escape.']]};
+  const CREATURE_EVENTS={zombies:['deadCamp','shamblingHorde'],werewolves:['howlingPack','moonlitAttack'],sandmaws:['tremblingSands','burrowAmbush']};
+  const creatureEncounter=s=>Boolean(CREATURE_EVENTS[ROUTES[s.route]?.horror]?.includes(s.pending));
+  const seenCreature=s=>!!s.creatureSeen||creatureEncounter(s);
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const round=x=>Math.round(x*10)/10;
   const count=s=>s.crew.filter(p=>p.health>0).length;
@@ -98,7 +101,7 @@
   function newGame(opts={}){
     const selected=JOBS[opts.job]?opts.job:'scout',difficulty=DIFFICULTIES[opts.difficulty]?opts.difficulty:'standard',r=ROUTES[opts.route]?opts.route:'silverpine';
     const crewSize=clamp(Math.floor(Number(opts.crew)||4),2,6),j=JOBS[selected],d=DIFFICULTIES[difficulty],name=String(opts.name||'Pathfinder').trim().slice(0,36)||'Pathfinder';
-    const s={version:1,id:String(Date.now())+'-'+Math.floor(Math.random()*100000),name,route:r,job:selected,difficulty,month:clamp(Math.floor(Number(opts.month)||4),3,9),day:1,mile:0,pace:'steady',ration:'normal',wagon:selected==='mechanic'?100:92,morale:86,cash:Math.round(j.cash/d.cost),food:j.food+crewSize*15,water:80+crewSize*10,medicine:j.medicine,parts:j.parts,ammo:selected==='scout'?60:48,weather:'Clear',crew:[{name,health:100-d.health,condition:'Well'},...PEOPLE.filter(p=>p!==name).slice(0,crewSize-1).map(n=>({name:n,health:100-d.health,condition:'Well'}))],rng:(Number(opts.seed)>>>0)||((Math.random()*4294967295)>>>0)||1,cheats:Object.fromEntries(CHEATS.map(k=>[k,false])),cheated:false,pending:null,result:null,stops:[],log:[],gatherDay:0,events:0,tradeCount:0,rumors:[]};
+    const s={version:1,id:String(Date.now())+'-'+Math.floor(Math.random()*100000),name,route:r,job:selected,difficulty,month:clamp(Math.floor(Number(opts.month)||4),3,9),day:1,mile:0,pace:'steady',ration:'normal',wagon:selected==='mechanic'?100:92,morale:86,cash:Math.round(j.cash/d.cost),food:j.food+crewSize*15,water:80+crewSize*10,medicine:j.medicine,parts:j.parts,ammo:selected==='scout'?60:48,weather:'Clear',crew:[{name,health:100-d.health,condition:'Well'},...PEOPLE.filter(p=>p!==name).slice(0,crewSize-1).map(n=>({name:n,health:100-d.health,condition:'Well'}))],rng:(Number(opts.seed)>>>0)||((Math.random()*4294967295)>>>0)||1,cheats:Object.fromEntries(CHEATS.map(k=>[k,false])),cheated:false,pending:null,result:null,stops:[],log:[],gatherDay:0,events:0,tradeCount:0,rumors:[],creatureSeen:false};
     log(s,'Your crew gathers at the trailhead. Plan your supplies, set a pace and begin.');return s;
   }
   function tick(s,activity){
@@ -138,9 +141,9 @@
       if(s.mile===target.mile){s.stops.push(target.name);log(s,'Arrived at '+target.name+'. A trading post is available.');check(s);break;}
       log(s,'Traveled '+(s.mile-from)+' miles through '+terrain(s)+'.');
       if(!s.cheats.noHazards&&rand(s)<(route(s).horror ? .34 : .18)*DIFFICULTIES[s.difficulty].risk){
-        const special=route(s).horror==='zombies'?['deadCamp','shamblingHorde']:route(s).horror==='werewolves'?['howlingPack','moonlitAttack']:route(s).horror==='sandmaws'?['tremblingSands','burrowAmbush']:[];
+        const special=CREATURE_EVENTS[route(s).horror]||[];
         const keys=special.length&&rand(s)<.72?special:['storm','ford','traveler','shortcut','illness','salvage'];
-        s.pending=keys[random(s,0,keys.length-1)];s.events++;break;
+        s.pending=keys[random(s,0,keys.length-1)];if(creatureEncounter(s))s.creatureSeen=true;s.events++;break;
       }
       check(s);
     }
@@ -173,7 +176,7 @@
     s.tradeCount++;return true;
   }
   function resolve(s,choice){
-    const id=s.pending;if(!EVENTS[id]||![0,1].includes(choice))return false;s.pending=null;
+    const id=s.pending;if(!EVENTS[id]||![0,1].includes(choice))return false;if(creatureEncounter(s))s.creatureSeen=true;s.pending=null;
     if(id==='storm'){if(choice===0)rest(s);else {wear(s,10);hurt(s,4);log(s,'You pressed through the storm.');}}
     if(id==='ford'){
       if(choice===0){if(s.cash<25){s.pending=id;return false;}spend(s,'cash',25);log(s,'The ferry carried the crew safely across.');}
@@ -215,6 +218,7 @@
     if(s&&s.version===1&&s.cheats&&typeof s.cheats==='object'){
       if(!Object.hasOwn(s,'ammo'))s.ammo=48;
       if(!Object.hasOwn(s.cheats,'unlimitedAmmo'))s.cheats.unlimitedAmmo=false;
+      if(!Object.hasOwn(s,'creatureSeen'))s.creatureSeen=Boolean(ROUTES[s.route]?.horror);
     }
     return s;
   }
@@ -222,7 +226,7 @@
     if(!s||s.result||(!s.cheats.unlimitedAmmo&&s.ammo<1))return false;
     if(mode==='wildlife')return !s.pending;
     const h=route(s).horror;
-    if(['zombies','werewolves','sandmaws'].includes(mode))return h===mode&&!s.pending;
+    if(['zombies','werewolves','sandmaws'].includes(mode))return h===mode&&seenCreature(s)&&!s.pending;
     if(mode==='defend-zombies')return h==='zombies'&&['deadCamp','shamblingHorde'].includes(s.pending);
     if(mode==='defend-werewolves')return h==='werewolves'&&['howlingPack','moonlitAttack'].includes(s.pending);
     if(mode==='defend-sandmaws')return h==='sandmaws'&&['tremblingSands','burrowAmbush'].includes(s.pending);
@@ -234,7 +238,7 @@
     if(!s.cheats.unlimitedAmmo)spend(s,'ammo',r.shots);
     const defense=mode.startsWith('defend-'),wild=mode==='wildlife';
     if(!defense)tick(s,'gather');
-    if(defense)s.pending=null;
+    if(defense){s.creatureSeen=true;s.pending=null;}
     if(s.result)return true;
     if(wild){
       const reward=Math.min(110,r.food,r.hits*24);
@@ -257,10 +261,11 @@
     if(!s||s.version!==1||!ROUTES[s.route]||!JOBS[s.job]||!DIFFICULTIES[s.difficulty]||!PACES[s.pace]||!RATIONS[s.ration])return false;
     if(!Array.isArray(s.crew)||s.crew.length<2||s.crew.length>6||!s.crew.every(p=>p&&typeof p.name==='string'&&p.name.length<=36&&Number.isFinite(p.health)&&p.health>=0&&p.health<=100))return false;
     if(typeof s.name!=='string'||s.name.length>36||typeof s.id!=='string'||!Array.isArray(s.log)||s.log.length>100||!s.log.every(x=>x&&Number.isFinite(x.day)&&typeof x.message==='string'&&x.message.length<500)||!Array.isArray(s.stops)||!s.stops.every(x=>route(s).stops.some(p=>p.name===x)))return false;
+    if(typeof s.creatureSeen!=='boolean')return false;
     if(!Array.isArray(s.rumors)||!s.rumors.every(k=>['hollow','moonfang','sandsea'].includes(k)))return false;
     if(!s.cheats||!CHEATS.every(k=>typeof s.cheats[k]==='boolean')||typeof s.cheated!=='boolean'||s.pending!==null&&!EVENTS[s.pending]||![null,'won','lost'].includes(s.result))return false;
     return ['day','month','mile','wagon','morale','cash','food','water','medicine','parts','ammo','rng','events','tradeCount'].every(k=>typeof s[k]==='number'&&Number.isFinite(s[k])&&s[k]>=0)&&s.day>=1&&s.day<=5000&&s.month>=3&&s.month<=9&&s.mile<=route(s).distance&&s.wagon<=100&&s.morale<=100&&s.rng>0&&s.rng<=4294967295&&s.cash<=1000000&&['food','water','medicine','parts','ammo'].every(k=>s[k]<=10000)&&['Clear','Cloudy','Rain','Storm','Snow','Heat'].includes(s.weather);
   }
-  const api={ROUTES,JOBS,DIFFICULTIES,PACES,RATIONS,ITEMS,CHEATS,EVENTS,newGame,advance,rest,gather,repair,treat,trade,resolve,cheat,migrate,canRange,completeRange,score,validate,price,count,avg,route,next,stop,terrain,atMarket,dateLabel};
+  const api={ROUTES,JOBS,DIFFICULTIES,PACES,RATIONS,ITEMS,CHEATS,EVENTS,newGame,advance,rest,gather,repair,treat,trade,resolve,cheat,migrate,creatureEncounter,seenCreature,canRange,completeRange,score,validate,price,count,avg,route,next,stop,terrain,atMarket,dateLabel};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Trail=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

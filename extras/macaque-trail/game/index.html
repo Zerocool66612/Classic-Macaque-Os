@@ -5,7 +5,7 @@
   <a class="brand" href="#" id="home-link" aria-label="Macaque Trail home"><span class="brand-symbol" aria-hidden="true">✦</span><span>Macaque <strong>Trail</strong></span></a>
   <nav aria-label="Game menu"><button id="new-btn" class="quiet">New journey</button><button id="saves-btn" class="quiet">Save &amp; load</button><button id="arcade-btn" class="quiet">Arcade</button><button id="retro-btn" class="quiet" aria-label="Toggle retro graphics">Retro</button><button id="help-btn" class="quiet">Guide</button><button id="theme-btn" class="iconbutton" aria-label="Switch appearance" title="Switch appearance">◐</button><button id="sound-btn" class="iconbutton" aria-label="Toggle sound" title="Toggle sound">♪</button></nav>
 </header>
-<main class="shell">
+<div id="game-stage" class="game-stage"><main class="shell" id="game-shell">
 <section id="setup" class="setup-view">
   <div class="hero setup-hero"><canvas id="setup-art" aria-label="Illustrated sunset landscape, wagon and mountain valley" role="img"></canvas><div class="hero-scrim"></div><div class="hero-text"><p class="eyebrow">An original frontier expedition</p><h1>Beyond the<br>last horizon.</h1><p>Lead a crew through wild valleys, trade at remote settlements and keep your supplies in balance.</p></div><div class="scene-caption">Silverpine country · 1848</div></div>
   <section class="setup-card">
@@ -18,7 +18,7 @@
       <label>Departure month<select id="month"><option value="3">March</option><option value="4" selected>April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option></select></label>
       <label>Game mode<select id="mode"><option value="normal">Survival campaign</option><option value="sandbox">Sandbox (cheats enabled)</option></select></label>
     </div>
-    <fieldset><legend>Choose a route</legend><div id="routes" class="route-options"></div></fieldset>
+    <fieldset><legend>Choose a route</legend><div id="routes" class="route-options"></div><div class="recovered-route" id="recovered-route" hidden><button id="maps-btn" class="button secondary">Recovered trail maps</button><span id="selected-map"></span></div></fieldset>
     <div class="setup-actions"><span>Autosaves after every decision.</span><button class="button primary" id="start-btn">Begin expedition <span aria-hidden="true">→</span></button></div>
   </section>
 </section>
@@ -49,7 +49,7 @@
     </aside>
   </div>
 </section>
-</main>
+</main></div>
 <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><h2 id="modal-title"></h2><button id="modal-close" class="iconbutton" aria-label="Close">×</button></div><div id="modal-body" class="modal-body"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="engine.js"></script><script src="scene.js"></script><script src="range.js"></script><script src="range-ui.js"></script><script src="app.js"></script>

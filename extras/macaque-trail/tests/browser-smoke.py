@@ -12,21 +12,43 @@ with sync_playwright() as p:
     assert page.get_by_role('button',name='Hollow Lantern Run',exact=False).count()==0
     assert page.get_by_role('button',name='Moonfang Pass',exact=False).count()==0
     assert page.get_by_role('button',name='Whispering Sand Basin',exact=False).count()==0
+    def fits(selector):
+        page.wait_for_timeout(100)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1 && document.documentElement.scrollHeight <= innerHeight+1')
+        rect=page.locator(selector).bounding_box()
+        size=page.viewport_size
+        assert rect and rect['x']>=-1 and rect['y']>=-1 and rect['x']+rect['width']<=size['width']+1 and rect['y']+rect['height']<=size['height']+1,(selector,rect,size)
+    for width,height in [(1920,1080),(1366,768),(1280,720),(850,650),(620,480),(1440,900)]:
+        page.set_viewport_size({'width':width,'height':height})
+        fits('#setup')
+        fits('#start-btn')
     page.screenshot(path=str(root/'tests/setup.png'))
     page.locator('#leader').fill('Test Captain')
+    page.locator('#crew-size').select_option('6')
     page.get_by_role('button',name='Red Mesa Passage',exact=False).click()
     page.locator('#difficulty').select_option('hardcore')
     page.locator('#start-btn').click()
     assert page.locator('#expedition-title').inner_text()=='Red Mesa Passage'
+    for width,height in [(1920,1080),(1366,768),(1280,720),(850,650),(620,480),(1440,900)]:
+        page.set_viewport_size({'width':width,'height':height})
+        fits('#play')
+        fits('#trade-btn')
+        fits('#crew-list')
+        fits('.strategy')
     page.get_by_role('button',name='Trading post',exact=True).click()
     page.get_by_role('button',name='Buy $',exact=False).first.click()
     assert page.get_by_role('heading',name='Trading post').is_visible()
+    fits('#modal')
     page.locator('#modal-close').click()
     def save():
         return page.evaluate("JSON.parse(localStorage.getItem('macaque-trail.autosave.v1'))")
     before=save()
     page.locator('#hunt-btn').click()
     assert page.locator('#range-canvas').is_visible()
+    page.set_viewport_size({'width':1280,'height':720})
+    fits('#modal')
+    fits('#range-end')
+    page.set_viewport_size({'width':1440,'height':900})
     page.locator('#range-canvas').click(position={'x':10,'y':10})
     assert page.locator('#range-shots').inner_text()=='1'
     page.screenshot(path=str(root/'tests/hunting.png'))
@@ -39,6 +61,9 @@ with sync_playwright() as p:
     assert save()['ammo']==before['ammo']-1
     assert save()['day']==before['day']+1
     page.locator('#cheats-btn').click()
+    page.set_viewport_size({'width':620,'height':480})
+    fits('#modal')
+    page.set_viewport_size({'width':1440,'height':900})
     page.locator('#cheat-unlimitedSupplies').check()
     page.locator('#cheat-noHazards').check()
     page.get_by_role('button',name='Add $1,000').click()
@@ -69,33 +94,31 @@ with sync_playwright() as p:
     page.set_viewport_size({'width':410,'height':800});page.wait_for_timeout(300)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.locator('#new-btn').click()
-    assert page.get_by_role('button',name='Hollow Lantern Run',exact=False).is_visible()
-    assert page.get_by_role('button',name='Moonfang Pass',exact=False).is_visible()
-    assert page.get_by_role('button',name='Whispering Sand Basin',exact=False).is_visible()
+    assert page.locator('#maps-btn').is_visible()
+    assert page.get_by_role('button',name='Hollow Lantern Run',exact=False).count()==0
+    assert page.get_by_role('button',name='Moonfang Pass',exact=False).count()==0
+    assert page.get_by_role('button',name='Whispering Sand Basin',exact=False).count()==0
     page.set_viewport_size({'width':1440,'height':900})
+    page.locator('#maps-btn').click()
+    for name in ['Hollow Lantern Run','Moonfang Pass','Whispering Sand Basin']:
+        assert page.get_by_role('button',name=name,exact=False).is_visible()
+    assert not any(name in page.locator('#modal-body').inner_text().lower() for name in ['zombie','werewolf','sandmaw','undead'])
+    page.locator('#modal-close').click()
     before=save()
     page.locator('#arcade-btn').click()
-    page.get_by_role('button',name='Werewolf bounty hunt').click()
+    assert page.get_by_role('button',name='Discovered encounters').count()==0
+    page.get_by_role('button',name='Wildlife hunt').click()
     page.locator('#range-canvas').press('Space')
     assert page.locator('#range-shots').inner_text()=='1'
     page.locator('#range-end').click()
     page.get_by_role('button',name='Finish practice').click()
     assert save()==before
-    # Exercise all three creature hunts and matching encounter defense flows.
+    # First encounter unlocks each creature only afterward, not merely on map selection.
     for route,event,label in [('hollow','shamblingHorde','Undead bounty hunt'),('moonfang','moonlitAttack','Werewolf bounty hunt'),('sandsea','burrowAmbush','Sandmaw bounty hunt')]:
         page.evaluate("route => localStorage.setItem('macaque-trail.autosave.v1',JSON.stringify(Trail.newGame({route,seed:42})))",route)
         page.reload()
         page.locator('#continue-btn').click()
-        assert page.locator('#bounty-btn').is_visible()
-        page.locator('#bounty-btn').click()
-        assert page.get_by_role('heading',name=label).is_visible()
-        page.locator('#range-canvas').click(position={'x':20,'y':20})
-        assert page.locator('#range-shots').inner_text()=='1'
-        if route=='sandsea':
-            page.wait_for_timeout(1200)
-            page.screenshot(path=str(root/'tests/sandmaws.png'))
-        page.locator('#range-end').click()
-        page.get_by_role('button',name='Return to trail').click()
+        assert not page.locator('#bounty-btn').is_visible()
         page.evaluate("event => {const k='macaque-trail.autosave.v1',s=JSON.parse(localStorage.getItem(k));s.pending=event;localStorage.setItem(k,JSON.stringify(s));}",event)
         page.reload()
         page.locator('#continue-btn').click()
@@ -106,6 +129,23 @@ with sync_playwright() as p:
         assert page.get_by_role('heading',name='Defense report').is_visible()
         page.get_by_role('button',name='Return to trail').click()
         assert save()['pending'] is None
+        assert save()['creatureSeen']
+        assert page.locator('#bounty-btn').is_visible()
+        page.locator('#bounty-btn').click()
+        assert page.get_by_role('heading',name=label).is_visible()
+        page.locator('#range-canvas').click(position={'x':20,'y':20})
+        assert page.locator('#range-shots').inner_text()=='1'
+        if route=='sandsea':
+            page.wait_for_timeout(1200)
+            page.screenshot(path=str(root/'tests/sandmaws.png'))
+        page.locator('#range-end').click()
+        page.get_by_role('button',name='Return to trail').click()
+        page.locator('#arcade-btn').click()
+        assert page.get_by_role('button',name='Discovered encounters').is_visible()
+        assert page.get_by_role('button',name=label).count()==0
+        page.get_by_role('button',name='Discovered encounters').click()
+        assert page.get_by_role('button',name=label).is_visible()
+        page.locator('#modal-close').click()
     assert not errors,errors
     b.close()
 print('PASS: real Chromium file URL, setup, travel, market, gather, cheat, save/reload, dark mode, responsive layout.')

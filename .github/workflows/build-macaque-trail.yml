@@ -41,9 +41,9 @@ jobs:
       - name: Build standalone Debian package
         run: |
           python3 build-deb.py
-          dpkg-deb -f dist/macaque-trail_1.1.0_all.deb
-          (cd dist && sha256sum -c macaque-trail_1.1.0_all.deb.sha256)
-          dpkg-deb -x dist/macaque-trail_1.1.0_all.deb /tmp/macaque-trail-verify
+          dpkg-deb -f dist/macaque-trail_1.1.1_all.deb
+          (cd dist && sha256sum -c macaque-trail_1.1.1_all.deb.sha256)
+          dpkg-deb -x dist/macaque-trail_1.1.1_all.deb /tmp/macaque-trail-verify
           test -f /tmp/macaque-trail-verify/opt/macaque-trail/game/index.html
           test -x /tmp/macaque-trail-verify/usr/bin/macaque-trail
           test -f /tmp/macaque-trail-verify/usr/share/applications/org.macaque.Trail.desktop
@@ -51,7 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: macaque-trail-1.1.0
+          name: macaque-trail-1.1.1
           path: |
             extras/macaque-trail/dist/*
             extras/macaque-trail/tests/*.png
@@ -60,15 +60,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create macaque-trail-v1.1.0 --target "$GITHUB_SHA" --title "Macaque Trail 1.1.0" --notes-file README.md --latest=false dist/macaque-trail_1.1.0_all.deb dist/macaque-trail_1.1.0_all.deb.sha256
+          gh release create macaque-trail-v1.1.1 --target "$GITHUB_SHA" --title "Macaque Trail 1.1.1" --notes-file README.md --latest=false dist/macaque-trail_1.1.1_all.deb dist/macaque-trail_1.1.1_all.deb.sha256
 
-      - name: Link update from original Extras download
+      - name: Link latest update from earlier Extras downloads
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view macaque-trail-v1.0.0 --json body --jq .body > /tmp/macaque-trail-release-notes
-          if ! grep -q 'macaque-trail-v1.1.0' /tmp/macaque-trail-release-notes; then
-            printf '\n\n**New version:** [Macaque Trail 1.1.0](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-trail-v1.1.0) now includes playable hunting, creature defense and the hidden Sandmaw route.\n' >> /tmp/macaque-trail-release-notes
-            gh release edit macaque-trail-v1.0.0 --notes-file /tmp/macaque-trail-release-notes
-          fi
+          for tag in macaque-trail-v1.0.0 macaque-trail-v1.1.0; do
+            gh release view "$tag" --json body --jq .body > /tmp/macaque-trail-release-notes
+            if ! grep -q 'macaque-trail-v1.1.1' /tmp/macaque-trail-release-notes; then
+              printf '\n\n**Latest update:** [Macaque Trail 1.1.1](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-trail-v1.1.1) features single-screen layout and undisclosed creature encounters.\n' >> /tmp/macaque-trail-release-notes
+              gh release edit "$tag" --notes-file /tmp/macaque-trail-release-notes
+            fi
+          done

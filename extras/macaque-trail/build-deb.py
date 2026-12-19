@@ -4,7 +4,7 @@ import argparse,hashlib,shutil,subprocess,tempfile
 from pathlib import Path
 from icon import write
 ROOT=Path(__file__).resolve().parent
-VERSION='1.1.0'
+VERSION='1.1.1'
 def build(output):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='macaque-trail-') as tmp:
