@@ -7,6 +7,7 @@ from pathlib import Path
 import argparse, os, shutil, tempfile
 def transform(s):
     if "OPTIONAL_GAMES={'trail':" in s and "'outbreak':" in s:
+        s=s.replace('macaque-outbreak-v0.1.0','macaque-outbreak-v0.2.0').replace('Macaque Outbreak 0.1.0','Macaque Outbreak 0.2.0').replace('Original offline retro first-person horror shooter, three facility sectors, checkpoint saves and cheats. Separate native game.','Original offline retro first-person horror shooter, 20 campaign sectors and hidden bonus stages, checkpoint saves and cheats. Separate native game.')
         compile(s,'macaque_extras','exec')
         return s
     def patch(old,new):
@@ -17,8 +18,8 @@ def transform(s):
     # Existing 0.55.27 shelf has Trail; generalize its standalone game handling.
     patch("TRAIL_LAUNCHER=Path('/usr/bin/macaque-trail')","""TRAIL_LAUNCHER=Path('/usr/bin/macaque-trail')
 OPTIONAL_GAMES={'trail':(TRAIL_LAUNCHER,'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-trail-v1.1.1'),
-'outbreak':(Path('/usr/bin/macaque-outbreak'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-outbreak-v0.1.0')}""")
-    patch('colors=[',"APPS['outbreak']=('Macaque Outbreak','Games','Original offline retro first-person horror shooter, three facility sectors, checkpoint saves and cheats. Separate native game.','Macaque Outbreak 0.1.0','',0,'','',[])\ncolors=[")
+'outbreak':(Path('/usr/bin/macaque-outbreak'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-outbreak-v0.2.0')}""")
+    patch('colors=[',"APPS['outbreak']=('Macaque Outbreak','Games','Original offline retro first-person horror shooter, 20 campaign sectors and hidden bonus stages, checkpoint saves and cheats. Separate native game.','Macaque Outbreak 0.2.0','',0,'','',[])\ncolors=[")
     patch("dict(trail='MT',","dict(trail='MT',outbreak='MO',")
     patch("def installed(k):return TRAIL_LAUNCHER.is_file() if k=='trail' else manifest(k).is_file()","def installed(k):return OPTIONAL_GAMES[k][0].is_file() if k in OPTIONAL_GAMES else manifest(k).is_file()")
     patch("    if k=='trail':return # The standalone Debian package owns this app.","    if k in OPTIONAL_GAMES:return # Standalone Debian packages own these apps.")

@@ -18,7 +18,7 @@ struct Sound {
  }
 };
 // SDL's physical scancode indices let the native game work with any keyboard layout.
-enum Key{A=4,D=7,E=8,F=9,M=16,R=21,S=22,W=26,K1=30,K2=31,K3=32,ENTER=40,ESC=41,TAB=43,SPACE=44,F1=58,F11=68,RIGHT=79,LEFT=80,DOWN=81,UP=82,LSHIFT=225,RSHIFT=229};
+enum Key{A=4,D=7,E=8,F=9,M=16,R=21,S=22,W=26,K1=30,K2=31,K3=32,K4=33,ENTER=40,ESC=41,TAB=43,SPACE=44,F1=58,F11=68,RIGHT=79,LEFT=80,DOWN=81,UP=82,LSHIFT=225,RSHIFT=229};
 struct Input{std::array<uint8_t,512> now{},old{};bool left=false,previousLeft=false;int mx=0,my=0,dx=0,dy=0;float lx=0,ly=0;
  void read(SDL_Renderer*r){old=now;previousLeft=left;SDL_PumpEvents();int n=0;auto keys=SDL_GetKeyboardState(&n);now.fill(0);if(keys&&n>0)std::memcpy(now.data(),keys,std::min(n,int(now.size())));left=(SDL_GetMouseState(&mx,&my)&1)!=0;SDL_GetRelativeMouseState(&dx,&dy);SDL_RenderWindowToLogical(r,mx,my,&lx,&ly);}
  bool held(int k)const{return now[k];}bool press(int k)const{return now[k]&&!old[k];}bool click()const{return left&&!previousLeft;}
@@ -26,17 +26,17 @@ struct Input{std::array<uint8_t,512> now{},old{};bool left=false,previousLeft=fa
 enum class Screen {Title,Play,Pause,Controls,Cheats,Dead,Victory};
 struct App {
  SDL_Window*window;SDL_Renderer*renderer;SDL_Texture*texture;Canvas canvas;Art art;Game game;Sound sound;Input input;
- Screen screen=Screen::Title,back=Screen::Title;int selected=0,difficulty=1;bool run=true,fullscreen=true,fireReady=false;Checkpoint saved;bool hasSave=false;uint32_t last=0;
+ Screen screen=Screen::Title,back=Screen::Title;int selected=0,difficulty=1,practiceSector=0;bool run=true,fullscreen=true,fireReady=false;Checkpoint saved;bool hasSave=false;uint32_t last=0;
  const Color cream=rgb(231,229,199),muted=rgb(150,174,161),amber=rgb(221,176,85),red=rgb(180,72,63),panel=rgb(19,30,31);
  App(SDL_Window*w,SDL_Renderer*r,SDL_Texture*t,bool fs):window(w),renderer(r),texture(t),fullscreen(fs){game.newGame(1);hasSave=readCheckpoint(savePath(),saved);setScreen(Screen::Title);}
  void setScreen(Screen s){screen=s;selected=0;fireReady=false;SDL_SetRelativeMouseMode(s==Screen::Play?SDL_TRUE:SDL_FALSE);SDL_ShowCursor(s==Screen::Play?0:1);int x,y;SDL_GetRelativeMouseState(&x,&y);}
  void saveProgress(){if(game.practice||game.cheated)return;if(writeCheckpoint(savePath(),game.start)){saved=game.start;hasSave=true;}else game.say("CHECKPOINT COULD NOT BE WRITTEN",3);}
- void startRun(bool practice=false){game.newGame(difficulty,practice);if(!practice)saveProgress();setScreen(Screen::Play);}
+ void startRun(bool practice=false){game.newGame(difficulty,practice,practiceSector);if(!practice)saveProgress();setScreen(Screen::Play);}
  void restart(){game.load(game.start,true);setScreen(Screen::Play);}
  std::vector<std::string> menu()const{
-  switch(screen){case Screen::Title:return {"NEW CAMPAIGN",hasSave?"CONTINUE CHECKPOINT":"CONTINUE / NO SAVE",std::string("DIFFICULTY / ")+(difficulty==0?"STORY":difficulty==1?"STANDARD":"HARDCORE"),"PRACTICE MODE","CONTROLS","QUIT GAME"};
+  switch(screen){case Screen::Title:return {"NEW CAMPAIGN",hasSave?"CONTINUE CHECKPOINT":"CONTINUE / NO SAVE",std::string("DIFFICULTY / ")+(difficulty==0?"STORY":difficulty==1?"STANDARD":"HARDCORE"),"PRACTICE / SECTOR "+num(practiceSector+1)+"  < >","CONTROLS","QUIT GAME"};
    case Screen::Pause:return {"RESUME GAME","RESTART CHECKPOINT","CONTROLS","CHEATS","RETURN TO TITLE","QUIT GAME"};
-   case Screen::Cheats:return {std::string("GOD MODE / ")+(game.god?"ON":"OFF"),std::string("UNLIMITED AMMO / ")+(game.infinite?"ON":"OFF"),"RESTORE HEALTH AND AMMO","UNLOCK SCATTERGUN","BACK TO GAME"};
+   case Screen::Cheats:return {std::string("GOD MODE / ")+(game.god?"ON":"OFF"),std::string("UNLIMITED AMMO / ")+(game.infinite?"ON":"OFF"),"RESTORE HEALTH AND AMMO","UNLOCK ALL WEAPONS","BACK TO GAME"};
    case Screen::Dead:return {"RETRY CHECKPOINT","RETURN TO TITLE","QUIT GAME"};
    case Screen::Victory:return {"NEW CAMPAIGN","RETURN TO TITLE","QUIT GAME"};
    default:return {};}
@@ -44,14 +44,14 @@ struct App {
  void action(int i){
   if(screen==Screen::Title){if(i==0)startRun();else if(i==1&&hasSave){game.practice=false;game.load(saved);setScreen(Screen::Play);}else if(i==2)difficulty=(difficulty+1)%3;else if(i==3)startRun(true);else if(i==4){back=screen;setScreen(Screen::Controls);}else if(i==5)run=false;}
   else if(screen==Screen::Pause){if(i==0)setScreen(Screen::Play);else if(i==1)restart();else if(i==2){back=screen;setScreen(Screen::Controls);}else if(i==3)setScreen(Screen::Cheats);else if(i==4)setScreen(Screen::Title);else if(i==5)run=false;}
-  else if(screen==Screen::Cheats){if(i<4)game.cheated=true;if(i==0)game.god=!game.god;else if(i==1)game.infinite=!game.infinite;else if(i==2){game.stats.health=100;game.stats.clip=8;game.stats.reserve=200;game.stats.shellClip=4;game.stats.shells=100;}else if(i==3){game.stats.scatter=true;game.equip(2);}else if(i==4)setScreen(Screen::Play);}
+  else if(screen==Screen::Cheats){if(i<4)game.cheated=true;if(i==0)game.god=!game.god;else if(i==1)game.infinite=!game.infinite;else if(i==2){game.stats.health=100;game.stats.clip=8;game.stats.reserve=200;game.stats.shellClip=4;game.stats.shells=100;game.stats.smgClip=24;game.stats.smgAmmo=200;game.stats.plasmaClip=12;game.stats.plasmaAmmo=100;}else if(i==3){game.stats.scatter=game.stats.smg=game.stats.plasma=true;game.equip(4);}else if(i==4)setScreen(Screen::Play);}
   else if(screen==Screen::Dead){if(i==0)restart();else if(i==1)setScreen(Screen::Title);else if(i==2)run=false;}
   else if(screen==Screen::Victory){if(i==0)startRun();else if(i==1)setScreen(Screen::Title);else if(i==2)run=false;}
  }
  void toggleFull(){auto flags=fullscreen?0u:SDL_WINDOW_FULLSCREEN_DESKTOP;if(SDL_SetWindowFullscreen(window,flags)==0)fullscreen=!fullscreen;}
  void controls(){
   canvas.tint(rgb(9,15,15),.78);canvas.rect(123,25,394,310,panel);canvas.frame(123,25,394,310,muted);centered(canvas,39,"FIELD CONTROLS",3,cream);
-  const std::vector<std::pair<std::string,std::string>> items={{"WASD / UP DOWN","MOVE / STRAFE"},{"MOUSE / LEFT RIGHT","LOOK / TURN"},{"LMB / SPACE","FIRE"},{"E","OPEN / INTERACT"},{"R","RELOAD"},{"1 / 2","SELECT WEAPON"},{"F / TAB","FLASHLIGHT / MAP"},{"SHIFT","SPRINT"},{"F1 / ESC","CHEATS / PAUSE"},{"F11 / M","FULLSCREEN / SOUND"}};
+  const std::vector<std::pair<std::string,std::string>> items={{"WASD / UP DOWN","MOVE / STRAFE"},{"MOUSE / LEFT RIGHT","LOOK / TURN"},{"LMB / SPACE","FIRE"},{"E","OPEN / INTERACT"},{"R","RELOAD"},{"1 / 2 / 3 / 4","SELECT WEAPON"},{"F / TAB","FLASHLIGHT / MAP"},{"SHIFT","SPRINT"},{"F1 / ESC","CHEATS / PAUSE"},{"F11 / M","FULLSCREEN / SOUND"}};
   for(size_t i=0;i<items.size();i++){int y=75+int(i)*21;text(canvas,139,y,items[i].first,1,amber);text(canvas,337,y,items[i].second,1,cream);canvas.rect(139,y+12,362,1,rgb(40,57,55));}
   canvas.rect(234,294,172,26,rgb(49,75,67));canvas.frame(234,294,172,26,amber);centered(canvas,304,"ENTER / BACK",1,cream);
  }
@@ -63,7 +63,7 @@ struct App {
    text(canvas,50,39,"MACAQUE CLASSIC PRESENTS",1,muted);text(canvas,48,55,"OUTBREAK",7,cream);
    canvas.rect(48,110,544,2,red);text(canvas,50,119,"BLACKRIDGE RESEARCH COMPLEX",2,amber);
    text(canvas,50,139,"THE LOCKDOWN FAILED. GET OUT ALIVE.",1,muted);
-   text(canvas,386,169,"NATIVE RETRO FPS",1,muted);text(canvas,386,186,"3 FACILITY SECTORS",1,cream);text(canvas,386,203,"2 WEAPONS / 3 THREATS",1,cream);text(canvas,386,220,"HIDDEN SUPPLY CACHES",1,cream);text(canvas,386,247,"WASD / MOUSE / E",1,amber);text(canvas,386,263,"F11 / FULLSCREEN",1,amber);
+   text(canvas,386,169,"NATIVE RETRO FPS",1,muted);text(canvas,386,186,"20 CAMPAIGN SECTORS",1,cream);text(canvas,386,203,"4 WEAPONS / 7 THREATS",1,cream);text(canvas,386,220,"HIDDEN SECTORS / CACHES",1,cream);text(canvas,386,247,"WASD / MOUSE / E",1,amber);text(canvas,386,263,"F11 / FULLSCREEN",1,amber);
   }else{
    std::string title=screen==Screen::Pause?"PAUSED":screen==Screen::Cheats?"FIELD CHEATS":screen==Screen::Dead?"SIGNAL LOST":"ESCAPED";
    text(canvas,50,44,title,5,cream);canvas.rect(48,92,544,2,screen==Screen::Victory?rgb(98,165,113):red);
@@ -72,7 +72,7 @@ struct App {
   }
   auto rows=menu();for(size_t i=0;i<rows.size();i++){int y=154+int(i)*27;bool active=int(i)==selected;canvas.rect(48,y,318,24,active?rgb(59,87,75):rgb(29,45,44));canvas.frame(48,y,318,24,active?amber:rgb(55,77,72));text(canvas,57,y+8,active?">":" ",1,amber);text(canvas,73,y+8,rows[i],1,(screen==Screen::Title&&i==1&&!hasSave)?muted:cream);}
   text(canvas,50,322,"ARROWS / ENTER OR CLICK",1,muted);
-  text(canvas,460,322,"V0.1.0",1,muted);
+  text(canvas,460,322,"V0.2.0",1,muted);
  }
  void frame(double dt){
   input.read(renderer);if(SDL_HasEvent(SDL_QUIT))run=false;SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
@@ -87,6 +87,8 @@ struct App {
    game.move(forward,strafe,dt,input.held(LSHIFT)||input.held(RSHIFT));
    if(input.press(K1))game.equip(1);
    if(input.press(K2))game.equip(2);
+   if(input.press(K3))game.equip(3);
+   if(input.press(K4))game.equip(4);
    if(input.press(R))game.reloading();
    if(input.press(F))game.flashlight=!game.flashlight;
    if(input.press(TAB))game.map=!game.map;
@@ -101,6 +103,7 @@ struct App {
     if(input.click()&&input.lx>=48&&input.lx<=366&&input.ly>=154){int i=int(input.ly-154)/27;if(i>=0&&i<int(rows.size())&&int(input.ly-154)%27<24){selected=i;action(i);}}
     else if(input.press(ENTER)||input.press(SPACE))action(selected);
     else if(screen==Screen::Title&&selected==2&&(input.press(LEFT)||input.press(RIGHT)))difficulty=(difficulty+(input.press(LEFT)?2:1))%3;
+    else if(screen==Screen::Title&&selected==3&&(input.press(LEFT)||input.press(RIGHT)))practiceSector=(practiceSector+(input.press(LEFT)?CampaignLevels-1:1))%CampaignLevels;
    }}
   }
   scene(canvas,game,art);if(screen!=Screen::Play)menuDraw();
@@ -109,23 +112,30 @@ struct App {
 };
 static void require(bool v,const char*what){if(!v){std::cerr<<"FAIL: "<<what<<"\n";std::exit(2);}}
 int selfTest(){
- for(int i=0;i<3;i++){World w=makeWorld(i);std::array<bool,MW*MH> seen{};std::queue<std::pair<int,int>>q;q.push({int(w.sx),int(w.sy)});seen[int(w.sy)*MW+int(w.sx)]=true;
+ for(int i=0;i<TotalLevels;i++){World w=makeWorld(i);std::cout<<"Check "<<w.title<<"\n";std::array<bool,MW*MH> seen{};std::queue<std::pair<int,int>>q;q.push({int(w.sx),int(w.sy)});seen[int(w.sy)*MW+int(w.sx)]=true;
   while(!q.empty()){auto[x,y]=q.front();q.pop();for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){int X=x+dx,Y=y+dy;if(X<0||Y<0||X>=MW||Y>=MH||seen[Y*MW+X]||w.get(X,Y)=='#')continue;seen[Y*MW+X]=true;q.push({X,Y});}}
-  for(auto&e:w.entities){require(w.get(int(e.x),int(e.y))=='.',"entity on open floor");require(seen[int(e.y)*MW+int(e.x)],"every entity reachable through doors");}require(w.secrets==1,"one secret cache per sector");
+  std::array<bool,MW*MH> regular{};q.push({int(w.sx),int(w.sy)});regular[int(w.sy)*MW+int(w.sx)]=true;
+  while(!q.empty()){auto[x,y]=q.front();q.pop();for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){int X=x+dx,Y=y+dy;if(X<0||Y<0||X>=MW||Y>=MH||regular[Y*MW+X]||w.get(X,Y)=='#'||w.get(X,Y)=='S')continue;regular[Y*MW+X]=true;q.push({X,Y});}}
+  int cards=0,exits=0,fuses=0,hidden=0,guardians=0;
+  for(auto&e:w.entities){if(e.kind==Kind::Card||e.kind==Kind::Exit||e.kind==Kind::Fuse||boss(e.kind))require(regular[int(e.y)*MW+int(e.x)],"required entity reachable without secret");cards+=e.kind==Kind::Card;exits+=e.kind==Kind::Exit;fuses+=e.kind==Kind::Fuse;guardians+=boss(e.kind);if(e.kind==Kind::SecretExit){hidden++;require(!regular[int(e.y)*MW+int(e.x)],"secret hatch behind hidden wall");}require(w.get(int(e.x),int(e.y))=='.',"entity on open floor");require(seen[int(e.y)*MW+int(e.x)],"every entity reachable through doors");}require(w.secrets==1,"one secret cache per sector");require(cards==1&&exits==1&&fuses==w.powerRequired&&hidden==(i==5||i==14)&&((guardians>0)==w.bossRequired),"sector objectives");
   for(int x=0;x<MW;x++)require(w.get(x,0)=='#'&&w.get(x,MH-1)=='#',"closed exterior");
   for(int y=0;y<MH;y++)require(w.get(0,y)=='#'&&w.get(MW-1,y)=='#',"closed exterior");
  }
  Game g;g.newGame(1);require(g.stats.health==100&&g.stats.clip==8,"new campaign");g.x=8.4;g.y=4.5;g.a=0;require(g.use()==1&&g.world.get(9,4)=='.',"door opens");
  g.world.entities.clear();g.world.entities.push_back({Kind::Walker,11.5,4.5,2});g.x=10.5;g.y=4.5;g.a=0;require(g.shoot(),"first pistol shot");require(g.stats.clip==7&&g.world.entities[0].hp==1,"pistol hit");require(!g.shoot(),"cooldown");for(int i=0;i<10;i++)g.tick(.04);require(g.shoot()&&g.stats.kills==1,"enemy defeated");
  g.stats.clip=0;g.stats.reserve=9;g.reloading();for(int i=0;i<25;i++)g.tick(.04);require(g.stats.clip==8&&g.stats.reserve==1,"reload");
- g.world.entities.push_back({Kind::Card,g.x,g.y});g.tick(.01);require(g.card,"card pickup");g.world.entities.push_back({Kind::Exit,g.x,g.y});require(g.use()==2&&g.level==1,"advance sector");g.load({2,1,Stats{}});g.card=true;for(auto&e:g.world.entities)if(e.kind==Kind::Exit){g.x=e.x;g.y=e.y;}require(g.use()==0,"warden gate");for(auto&e:g.world.entities)if(e.kind==Kind::Warden)e.alive=false;require(g.use()==3&&g.won,"campaign completed");
+ g.world.entities.push_back({Kind::Card,g.x,g.y});g.tick(.01);require(g.card,"card pickup");g.world.entities.push_back({Kind::Exit,g.x,g.y});require(g.use()==2&&g.level==1,"advance sector");g.load({2,1,Stats{}});g.card=true;for(auto&e:g.world.entities)if(e.kind==Kind::Exit){g.x=e.x;g.y=e.y;}require(g.use()==0,"warden gate");for(auto&e:g.world.entities)if(e.kind==Kind::Warden)e.alive=false;require(g.use()==2&&g.level==3,"warden opens lower facility");
+ auto exitAt=[&](Kind kind){for(auto&e:g.world.entities)if(e.kind==kind){g.x=e.x;g.y=e.y;g.a=.73;return;}require(false,"exit exists");};
+ g.newGame(1);for(int level=0;level<CampaignLevels;level++){require(g.level==level,"campaign order");exitAt(Kind::Exit);require(g.use()==0,"card gate");g.card=true;if(g.world.powerRequired){require(g.use()==0,"power gate");g.fuses=g.world.powerRequired;}if(g.world.bossRequired){require(g.use()==0,"guardian gate");for(auto&e:g.world.entities)if(boss(e.kind))e.alive=false;}require(g.use()==(level==19?3:2),"advance all 20 levels");}require(g.won,"campaign complete");
+ for(int branch:{5,14}){g.load({branch,1,Stats{}});g.card=true;exitAt(Kind::SecretExit);require(g.use()==2&&g.level==(branch==5?20:21),"hidden sector entry");g.card=true;g.fuses=g.world.powerRequired;for(auto&e:g.world.entities)if(boss(e.kind))e.alive=false;exitAt(Kind::Exit);require(g.use()==2&&g.level==branch+1,"hidden sector return");}
+ g.newGame(1,true,17);require(g.level==17&&g.practice&&g.stats.smg&&g.stats.plasma,"practice level select");g.infinite=false;g.world.entities.clear();g.equip(3);require(g.shoot()&&g.stats.smgClip==23,"smg fire");g.shot=0;g.equip(4);require(g.shoot()&&g.stats.plasmaClip==11,"plasma fire");g.stats.plasmaClip=0;g.reloading();for(int i=0;i<30;i++)g.tick(.04);require(g.stats.plasmaClip==12&&g.stats.plasmaAmmo==12,"plasma reload");
  g.newGame(1);g.hurt(100);require(g.dead,"death");g.newGame(1);g.god=true;g.hurt(500);require(g.stats.health==100,"god mode");
- auto path=std::filesystem::temp_directory_path()/"macaque-outbreak-test"/"checkpoint";Checkpoint cp{1,2,Stats{}};require(writeCheckpoint(path,cp),"write checkpoint");Checkpoint loaded;require(readCheckpoint(path,loaded)&&loaded.level==1&&loaded.difficulty==2,"read checkpoint");{std::ofstream f(path);f<<"corrupt";}require(!readCheckpoint(path,loaded),"corrupt checkpoint rejected");std::error_code ec;std::filesystem::remove_all(path.parent_path(),ec);
- std::cout<<"PASS: all three original maps, reachable pickups and exits, doors, shooting, reload, progression, boss gate, health, cheats and checkpoint validation.\n";return 0;
+ auto path=std::filesystem::temp_directory_path()/"macaque-outbreak-test"/"checkpoint";Checkpoint cp{21,2,Stats{}};cp.stats.plasma=true;cp.stats.weapon=4;require(writeCheckpoint(path,cp),"write checkpoint");Checkpoint loaded;require(readCheckpoint(path,loaded)&&loaded.level==21&&loaded.difficulty==2&&loaded.stats.plasma&&loaded.stats.weapon==4,"read checkpoint");{std::ofstream f(path);f<<"OUTBREAK1 2 1 100 8 50 4 12 2 10 1 1\n";}require(readCheckpoint(path,loaded)&&loaded.level==2&&loaded.stats.scatter&&!loaded.stats.plasma,"legacy checkpoint");{std::ofstream f(path);f<<"corrupt";}require(!readCheckpoint(path,loaded),"corrupt checkpoint rejected");std::error_code ec;std::filesystem::remove_all(path.parent_path(),ec);
+ std::cout<<"PASS: all 20 campaign and 2 hidden maps, reachable pickups and exits, doors, shooting, reload, progression, boss and fuse gates, secret transitions, new weapons, health, cheats and legacy checkpoints.\n";return 0;
 }
 int main(int argc,char**argv){
  bool smoke=false,windowed=false;std::string preview;
- for(int i=1;i<argc;i++){std::string a=argv[i];if(a=="--self-test")return selfTest();if(a=="--windowed")windowed=true;if(a=="--smoke-test"){smoke=true;windowed=true;}if(a=="--preview"&&i+1<argc){preview=argv[++i];smoke=true;windowed=true;}if(a=="--help"){std::cout<<"Macaque Outbreak 0.1.0\n--windowed  Start in a window\n--self-test  Test campaign logic\n";return 0;}}
+ for(int i=1;i<argc;i++){std::string a=argv[i];if(a=="--self-test")return selfTest();if(a=="--windowed")windowed=true;if(a=="--smoke-test"){smoke=true;windowed=true;}if(a=="--preview"&&i+1<argc){preview=argv[++i];smoke=true;windowed=true;}if(a=="--help"){std::cout<<"Macaque Outbreak 0.2.0\n--windowed  Start in a window\n--self-test  Test campaign logic\n";return 0;}}
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER)!=0){std::cerr<<SDL_GetError()<<"\n";return 1;}
  SDL_SetHint("SDL_RENDER_SCALE_QUALITY","0");Uint32 flags=SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI;if(!windowed)flags|=SDL_WINDOW_FULLSCREEN_DESKTOP;
  auto*w=SDL_CreateWindow("Macaque Outbreak",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,720,flags);
@@ -139,7 +149,8 @@ int main(int argc,char**argv){
    for(int i=0;i<40;i++){app.game.tick(.016);scene(app.canvas,app.game,app.art);}
    if(!preview.empty())writePPM(app.canvas,preview+"-game.ppm");
    SDL_UpdateTexture(t,nullptr,app.canvas.p.data(),SW*4);SDL_RenderCopy(r,t,nullptr,nullptr);SDL_RenderPresent(r);
-   std::cout<<"PASS: native SDL window, renderer, generated art, title and 40 simulation frames.\n";
+   for(int i=0;i<TotalLevels;i++){app.game.newGame(1,true,i);app.game.equip(1+i%4);scene(app.canvas,app.game,app.art);if(!preview.empty()&&(i==6||i==9||i==11||i==19||i==21))writePPM(app.canvas,preview+"-sector-"+num(i+1)+".ppm");}
+   std::cout<<"PASS: native SDL window, renderer, generated art, title, 40 simulation frames and 22 sector renders.\n";
   }else{uint32_t last=SDL_GetTicks();while(app.run){uint32_t tick=SDL_GetTicks();double dt=clamp((tick-last)/1000.,.001,.05);last=tick;app.frame(dt);uint32_t elapsed=SDL_GetTicks()-tick;if(elapsed<16)SDL_Delay(16-elapsed);}}}
  SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();return 0;
 }
