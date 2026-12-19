@@ -1,0 +1,57 @@
+name: Build Macaque Outbreak optional game
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/file-management-05505]
+    paths:
+      - 'extras/macaque-outbreak/**'
+      - '.github/workflows/build-macaque-outbreak.yml'
+permissions:
+  contents: write
+concurrency:
+  group: macaque-outbreak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extras/macaque-outbreak
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native SDL2 development tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev xvfb xauth pkg-config
+      - name: Build native FPS and validate campaign
+        run: |
+          make
+          make test
+          python3 -m py_compile build-deb.py install_extras_catalog.py
+      - name: Test native X11 window in virtual display
+        run: |
+          xvfb-run -a env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 build/macaque-outbreak --smoke-test
+      - name: Build and verify optional Debian installer
+        run: |
+          python3 build-deb.py
+          dpkg-deb -f dist/macaque-outbreak_0.1.0_amd64.deb
+          (cd dist && sha256sum -c macaque-outbreak_0.1.0_amd64.deb.sha256)
+          dpkg-deb -x dist/macaque-outbreak_0.1.0_amd64.deb /tmp/outbreak-verify
+          test -x /tmp/outbreak-verify/usr/bin/macaque-outbreak
+          test -f /tmp/outbreak-verify/usr/share/applications/org.macaque.Outbreak.desktop
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy /tmp/outbreak-verify/usr/bin/macaque-outbreak --smoke-test
+      - name: Keep package and native screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macaque-outbreak-0.1.0
+          path: |
+            extras/macaque-outbreak/dist/*
+            extras/macaque-outbreak/tests/*.ppm
+          if-no-files-found: ignore
+      - name: Publish standalone optional game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create macaque-outbreak-v0.1.0 --target "$GITHUB_SHA" --title "Macaque Outbreak 0.1.0" --notes-file README.md --latest=false dist/macaque-outbreak_0.1.0_amd64.deb dist/macaque-outbreak_0.1.0_amd64.deb.sha256

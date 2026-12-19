@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Macaque Outbreak
+Comment=Original retro first-person survival horror
+Exec=macaque-outbreak
+Icon=org.macaque.Outbreak
+Terminal=false
+Categories=Game;ActionGame;
+StartupNotify=false
