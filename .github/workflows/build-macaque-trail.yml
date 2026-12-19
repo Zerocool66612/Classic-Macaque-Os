@@ -1,0 +1,60 @@
+name: Build Macaque Trail optional game
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/file-management-05505]
+    paths:
+      - 'extras/macaque-trail/**'
+      - '.github/workflows/build-macaque-trail.yml'
+permissions:
+  contents: write
+concurrency:
+  group: macaque-trail-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extras/macaque-trail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate simulation and secret scenarios
+        run: |
+          node --check game/engine.js
+          node --check game/scene.js
+          node --check game/app.js
+          node tests/test-engine.cjs
+          python3 -m py_compile launch.py build-deb.py icon.py
+      - name: Test real browser gameplay, saves, cheats and layouts
+        run: |
+          python3 -m pip install playwright==1.57.0
+          export CHROME_PATH="$(command -v google-chrome)"
+          python3 tests/browser-smoke.py
+      - name: Build standalone Debian package
+        run: |
+          python3 build-deb.py
+          dpkg-deb -f dist/macaque-trail_1.0.0_all.deb
+          (cd dist && sha256sum -c macaque-trail_1.0.0_all.deb.sha256)
+          dpkg-deb -x dist/macaque-trail_1.0.0_all.deb /tmp/macaque-trail-verify
+          test -f /tmp/macaque-trail-verify/opt/macaque-trail/game/index.html
+          test -x /tmp/macaque-trail-verify/usr/bin/macaque-trail
+          test -f /tmp/macaque-trail-verify/usr/share/applications/org.macaque.Trail.desktop
+      - name: Keep package and screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macaque-trail-1.0.0
+          path: |
+            extras/macaque-trail/dist/*
+            extras/macaque-trail/tests/*.png
+          if-no-files-found: ignore
+      - name: Publish optional game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create macaque-trail-v1.0.0 --target "$GITHUB_SHA" --title "Macaque Trail 1.0.0" --notes-file README.md --latest=false dist/macaque-trail_1.0.0_all.deb dist/macaque-trail_1.0.0_all.deb.sha256

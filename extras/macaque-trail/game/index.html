@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Macaque Trail</title><link rel="stylesheet" href="style.css"></head>
+<body><header class="topbar">
+  <a class="brand" href="#" id="home-link" aria-label="Macaque Trail home"><span class="brand-symbol" aria-hidden="true">✦</span><span>Macaque <strong>Trail</strong></span></a>
+  <nav aria-label="Game menu"><button id="new-btn" class="quiet">New journey</button><button id="saves-btn" class="quiet">Save &amp; load</button><button id="help-btn" class="quiet">Guide</button><button id="theme-btn" class="iconbutton" aria-label="Switch appearance" title="Switch appearance">◐</button><button id="sound-btn" class="iconbutton" aria-label="Toggle sound" title="Toggle sound">♪</button></nav>
+</header>
+<main class="shell">
+<section id="setup" class="setup-view">
+  <div class="hero setup-hero"><canvas id="setup-art" aria-label="Illustrated sunset landscape, wagon and mountain valley" role="img"></canvas><div class="hero-scrim"></div><div class="hero-text"><p class="eyebrow">An original frontier expedition</p><h1>Beyond the<br>last horizon.</h1><p>Lead a crew through wild valleys, trade at remote settlements and keep your supplies in balance.</p></div><div class="scene-caption">Silverpine country · 1848</div></div>
+  <section class="setup-card">
+    <div class="setup-heading"><div><p class="eyebrow">Plan your expedition</p><h2>Start a journey</h2></div><button id="continue-btn" class="button secondary" hidden>Continue saved journey</button></div>
+    <div class="setup-grid">
+      <label>Expedition leader<input id="leader" value="Pathfinder" maxlength="36" autocomplete="off"></label>
+      <label>Crew size<select id="crew-size"><option value="2">2 travelers</option><option value="3">3 travelers</option><option value="4" selected>4 travelers</option><option value="5">5 travelers</option><option value="6">6 travelers</option></select></label>
+      <label>Role<select id="role"></select><small id="role-info"></small></label>
+      <label>Difficulty<select id="difficulty"></select><small id="difficulty-info"></small></label>
+      <label>Departure month<select id="month"><option value="3">March</option><option value="4" selected>April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option></select></label>
+      <label>Game mode<select id="mode"><option value="normal">Survival campaign</option><option value="sandbox">Sandbox (cheats enabled)</option></select></label>
+    </div>
+    <fieldset><legend>Choose a route</legend><div id="routes" class="route-options"></div></fieldset>
+    <div class="setup-actions"><span>Autosaves after every decision.</span><button class="button primary" id="start-btn">Begin expedition <span aria-hidden="true">→</span></button></div>
+  </section>
+</section>
+<section id="play" hidden>
+  <div class="play-head"><div><p class="eyebrow" id="expedition-caption"></p><h1 id="expedition-title">Silverpine Crossing</h1></div><div class="play-tools"><span id="cheat-mark" class="status-tag" hidden>Sandbox / cheats used</span><span id="save-status" class="save-status"></span><button id="cheats-btn" class="button secondary">Cheats</button></div></div>
+  <div class="dashboard">
+    <div class="left-column">
+      <div class="hero trail-hero">
+        <canvas id="trail-art" role="img" aria-label="Animated original landscape and wagon"></canvas>
+        <div class="hero-scrim"></div><div class="scene-top"><div><span id="date" class="scene-date"></span><span id="weather" class="scene-weather"></span></div><span class="scene-terrain" id="terrain"></span></div>
+        <div class="scene-bottom"><div><p class="scene-label" id="location"></p><h2 id="destination"></h2></div><div class="scene-mile" id="mileage"></div></div>
+      </div>
+      <div class="map-panel panel"><div class="panel-title"><h2>Trail map</h2><span id="next-mile"></span></div><div class="route-track" id="route-track" aria-label="Journey progress"></div><div id="route-labels" class="route-labels"></div></div>
+      <div class="stats" id="stats" aria-label="Supplies and wagon status"></div>
+      <section class="panel controls-panel"><div class="panel-title"><h2>Expedition orders</h2><button id="journal-btn" class="text-button">Trail journal →</button></div>
+        <div class="travel-controls">
+          <label>Pace<select id="pace"></select></label><label>Rations<select id="ration"></select></label><label>Travel days<select id="travel-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
+          <button id="travel-btn" class="button primary">Travel onward →</button>
+        </div>
+        <div class="action-grid"><button id="rest-btn" class="button secondary">Rest a day</button><button id="gather-btn" class="button secondary">Explore &amp; gather</button><button id="repair-btn" class="button secondary">Repair wagon</button><button id="trade-btn" class="button secondary">Trading post</button></div>
+        <p class="inline-note" id="action-note"></p>
+      </section>
+    </div>
+    <aside class="right-column">
+      <section class="panel crew-panel"><div class="panel-title"><h2>Travelers</h2><span id="crew-count"></span></div><div id="crew-list"></div><div class="morale"><div><span>Crew morale</span><b id="morale-val"></b></div><div class="bar"><i id="morale-bar"></i></div></div></section>
+      <section class="panel report-panel"><div class="panel-title"><h2>Trail report</h2><span id="day-count"></span></div><div id="report" class="report"></div></section>
+      <section class="panel strategy"><h2>Field notes</h2><p id="advice"></p></section>
+    </aside>
+  </div>
+</section>
+</main>
+<dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><h2 id="modal-title"></h2><button id="modal-close" class="iconbutton" aria-label="Close">×</button></div><div id="modal-body" class="modal-body"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="engine.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>

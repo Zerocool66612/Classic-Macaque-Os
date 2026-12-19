@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Macaque Trail
+Comment=Lead an original frontier survival expedition
+Exec=macaque-trail
+Icon=org.macaque.Trail
+Terminal=false
+Categories=Game;AdventureGame;StrategyGame;
+StartupNotify=true
+StartupWMClass=org.macaque.Trail

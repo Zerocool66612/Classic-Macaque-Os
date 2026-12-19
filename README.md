@@ -2,11 +2,11 @@
 
 A Linux desktop inspired by the classic desktop era, powered by native Wayland and labwc.
 
-## Latest successful preview — 0.55.25
+## Latest successful preview — 0.55.26
 
-[Download the ISO, desktop update (.deb), and SHA256 checksums](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.25-slim-build-117) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases) · [Development branch](https://github.com/Zerocool66612/Classic-Macaque-Os/tree/fix/file-management-05505)
+[Download the ISO, desktop update (.deb), and SHA256 checksums](https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/v0.55.26-slim-build-118) · [All releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases) · [Development branch](https://github.com/Zerocool66612/Classic-Macaque-Os/tree/fix/file-management-05505)
 
-The slim installer and checksum-verified desktop update completed build #117. Existing installations can check **Software Update**, install the desktop package, save work, and log out and back in. The installer remains an experimental preview; back up important files before installing.
+The slim installer and checksum-verified desktop update completed build #118. Existing installations can check **Software Update**, install the desktop package, save work, and log out and back in. The installer remains an experimental preview; back up important files before installing.
 
 ### What's changed in the 0.55 series
 
@@ -23,13 +23,20 @@ The slim installer and checksum-verified desktop update completed build #117. Ex
 - Native Linux app styling and OpenShot launch compatibility.
 - Standard local-file drag-and-drop, background transfers without an automatic Transfer Center popup, collision-free folder icon placement, and writable Downloads sidebar drops.
 
-### In development — 0.55.26
+### Recent browser and desktop improvements — 0.55.26
 
 - **Macaque Web:** native F11 fullscreen, Escape to return, private windows with separate off-the-record profiles and standard browser shortcuts (Ctrl+L, Ctrl+T, Ctrl+R, Ctrl+Shift+N).
 - **Appearance:** matching native Classic, Light and Dark window borders/buttons, with normal Qt dialog layout so message text stays visible.
 - **Regression checks:** browser session isolation, fullscreen and dialog geometry, native theme assets, and existing file-manager checks.
 
-Once CI completes, the matching ISO and checksum-verified .deb will appear in [Releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases). Until then, build #117 is the latest confirmed successful build. Physical-machine fullscreen, third-party window decorations, full Calamares and UEFI installation still require testing.
+### In development — 0.55.27
+
+**Macaque Trail** is an original frontier-survival game available as an optional separate download. Choose a route, profession and difficulty; manage supplies, travelers and wagon condition. Save journeys, use sandbox cheats, and discover secret supernatural expeditions. The next desktop update adds a Games entry to Macaque Extras without embedding the game payload in the ISO.
+
+- [Macaque Trail source and instructions](extras/macaque-trail/README.md)
+- [Project releases](https://github.com/Zerocool66612/Classic-Macaque-Os/releases)
+
+Build #118 (0.55.26) is the latest confirmed successful installer and desktop update. Physical-machine fullscreen, third-party decorations, full Calamares and UEFI installation still require testing.
 
 ---
 
