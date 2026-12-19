@@ -35,9 +35,9 @@ jobs:
       - name: Build and verify optional Debian installer
         run: |
           python3 build-deb.py
-          dpkg-deb -f dist/macaque-outbreak_0.2.0_amd64.deb
-          (cd dist && sha256sum -c macaque-outbreak_0.2.0_amd64.deb.sha256)
-          dpkg-deb -x dist/macaque-outbreak_0.2.0_amd64.deb /tmp/outbreak-verify
+          dpkg-deb -f dist/macaque-outbreak_0.3.0_amd64.deb
+          (cd dist && sha256sum -c macaque-outbreak_0.3.0_amd64.deb.sha256)
+          dpkg-deb -x dist/macaque-outbreak_0.3.0_amd64.deb /tmp/outbreak-verify
           test -x /tmp/outbreak-verify/usr/bin/macaque-outbreak
           test -f /tmp/outbreak-verify/usr/share/applications/org.macaque.Outbreak.desktop
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy /tmp/outbreak-verify/usr/bin/macaque-outbreak --smoke-test
@@ -45,7 +45,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: macaque-outbreak-0.2.0
+          name: macaque-outbreak-0.3.0
           path: |
             extras/macaque-outbreak/dist/*
             extras/macaque-outbreak/tests/*.ppm
@@ -54,4 +54,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create macaque-outbreak-v0.2.0 --target "$GITHUB_SHA" --title "Macaque Outbreak 0.2.0" --notes-file README.md --latest=false dist/macaque-outbreak_0.2.0_amd64.deb dist/macaque-outbreak_0.2.0_amd64.deb.sha256
+          gh release create macaque-outbreak-v0.3.0 --target "$GITHUB_SHA" --title "Macaque Outbreak 0.3.0" --notes-file README.md --latest=false dist/macaque-outbreak_0.3.0_amd64.deb dist/macaque-outbreak_0.3.0_amd64.deb.sha256

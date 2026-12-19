@@ -86,6 +86,12 @@ struct Art {
   auto*plasma=set(Kind::Plasma,Kind::Scatter,rgb(75,172,171));plasma->rect(8,42,30,5,rgb(77,227,211));plasma->rect(18,47,13,10,rgb(25,59,62));
   set(Kind::SMGAmmo,Kind::Ammo,rgb(65,116,174));auto*cells=set(Kind::PlasmaAmmo,Kind::Shells,rgb(50,166,160));for(int i=0;i<4;i++)cells->rect(12+i*6,42,4,10,rgb(99,240,215));
   auto*fuse=set(Kind::Fuse,Kind::Card,rgb(207,139,58));fuse->rect(11,37,26,19,rgb(73,54,37));fuse->rect(16,39,16,14,rgb(240,177,60));fuse->rect(20,41,8,10,rgb(255,233,140));
+  auto*magnum=set(Kind::Magnum,Kind::Scatter,rgb(185,152,114));magnum->rect(8,42,29,7,rgb(175,161,134));magnum->rect(14,49,8,11,rgb(67,43,32));magnum->rect(22,45,9,7,rgb(71,67,62));
+  auto*carbine=set(Kind::Carbine,Kind::Scatter,rgb(93,132,76));carbine->rect(4,44,40,6,rgb(109,131,84));carbine->rect(18,49,8,10,rgb(42,53,44));carbine->rect(25,41,12,3,rgb(69,86,67));
+  auto*arc=set(Kind::ArcGun,Kind::Plasma,rgb(138,93,208));arc->rect(10,41,29,5,rgb(196,129,250));arc->rect(17,46,15,10,rgb(47,27,75));
+  auto*launch=set(Kind::Launcher,Kind::Scatter,rgb(164,103,59));launch->rect(3,38,42,12,rgb(114,94,53));launch->rect(6,40,35,6,rgb(171,145,82));launch->rect(36,36,8,16,rgb(48,43,31));launch->rect(13,49,8,11,rgb(65,57,44));
+  set(Kind::MagnumAmmo,Kind::Ammo,rgb(178,125,64));set(Kind::CarbineAmmo,Kind::Ammo,rgb(78,129,68));auto*arcs=set(Kind::ArcAmmo,Kind::Shells,rgb(128,84,185));for(int i=0;i<4;i++)arcs->rect(12+i*6,42,4,10,rgb(209,143,249));
+  auto*rockets=set(Kind::Rockets,Kind::Ammo,rgb(173,77,41));for(int i=0;i<3;i++){rockets->rect(12+i*8,37,5,16,rgb(157,102,50));rockets->rect(13+i*8,35,3,3,rgb(237,149,51));}
   auto*hatch=set(Kind::SecretExit,Kind::Exit,rgb(118,75,174));hatch->rect(12,9,24,23,rgb(36,22,61));hatch->rect(14,12,20,3,rgb(212,123,244));hatch->rect(17,18,14,10,rgb(166,83,221));
  }
  }
@@ -104,8 +110,12 @@ inline void weapon(Canvas&c,const Game&g){
  if(g.stats.weapon==1){c.rect(x-37,y-12,74,38,glove);c.rect(x-26,y-22,54,31,hand);c.rect(x-15,y-38,30,52,dark);c.rect(x-12,y-44,24,40,metal);c.rect(x-10,y-42,20,4,edge);c.rect(x-7,y-42,14,29,rgb(40,47,49));c.rect(x-3,y-46,6,3,edge);c.rect(x-19,y-7,38,15,dark);}
  else if(g.stats.weapon==2){c.rect(x-54,y-8,108,36,glove);c.rect(x-39,y-20,78,24,hand);c.rect(x-23,y-42,46,51,dark);c.rect(x-18,y-45,36,35,metal);c.rect(x-13,y-48,11,31,edge);c.rect(x+2,y-48,11,31,edge);c.rect(x-12,y-47,9,27,dark);c.rect(x+3,y-47,9,27,dark);for(int i=0;i<4;i++)c.rect(x-21,y-10-i*5,42,3,rgb(110,73,47));}
  else if(g.stats.weapon==3){c.rect(x-50,y-9,100,30,glove);c.rect(x-30,y-24,60,24,hand);c.rect(x-22,y-38,44,48,dark);c.rect(x-18,y-43,36,35,metal);c.rect(x-12,y-54,24,24,dark);c.rect(x-9,y-52,18,17,edge);for(int i=0;i<4;i++)c.rect(x-17,y-30+i*5,34,2,dark);c.rect(x-4,y-58,8,5,edge);}
- else{c.rect(x-62,y-8,124,28,glove);c.rect(x-45,y-23,90,24,hand);c.rect(x-36,y-42,72,52,dark);c.rect(x-30,y-48,60,39,metal);c.rect(x-18,y-55,36,29,rgb(22,48,53));c.rect(x-13,y-53,26,21,rgb(62,183,172));c.rect(x-8,y-51,16,13,rgb(149,255,227));for(int i=0;i<3;i++){c.rect(x-30,y-38+i*9,12,4,rgb(81,218,190));c.rect(x+18,y-38+i*9,12,4,rgb(81,218,190));}}
- double total=fireDelay(g.stats.weapon);if(g.shot>total-.085){int yy=y-51;Color flash=g.stats.weapon==4?rgb(111,255,220):rgb(252,213,100);c.rect(x-6,yy-17,12,28,flash);c.rect(x-16,yy-7,32,9,flash);c.rect(x-4,yy-9,8,15,rgb(255,249,205));}
+ else if(g.stats.weapon==4){c.rect(x-62,y-8,124,28,glove);c.rect(x-45,y-23,90,24,hand);c.rect(x-36,y-42,72,52,dark);c.rect(x-30,y-48,60,39,metal);c.rect(x-18,y-55,36,29,rgb(22,48,53));c.rect(x-13,y-53,26,21,rgb(62,183,172));c.rect(x-8,y-51,16,13,rgb(149,255,227));for(int i=0;i<3;i++){c.rect(x-30,y-38+i*9,12,4,rgb(81,218,190));c.rect(x+18,y-38+i*9,12,4,rgb(81,218,190));}}
+ else if(g.stats.weapon==5){c.rect(x-42,y-11,84,34,glove);c.rect(x-28,y-21,56,29,hand);c.rect(x-19,y-44,38,57,dark);c.rect(x-16,y-48,32,34,rgb(150,143,125));c.rect(x-11,y-67,22,34,metal);c.rect(x-8,y-65,16,29,edge);c.rect(x-5,y-64,10,10,dark);c.rect(x-15,y-37,30,13,rgb(113,104,91));for(int i=0;i<3;i++)c.rect(x-11+i*8,y-36,3,11,dark);}
+ else if(g.stats.weapon==6){c.rect(x-57,y-8,114,32,glove);c.rect(x-37,y-22,74,24,hand);c.rect(x-27,y-48,54,58,dark);c.rect(x-23,y-51,46,39,rgb(88,105,69));c.rect(x-11,y-71,22,33,metal);c.rect(x-6,y-69,12,27,dark);c.rect(x-4,y-74,8,6,edge);for(int i=0;i<5;i++)c.rect(x-20,y-43+i*6,40,2,dark);c.rect(x+17,y-33,11,17,rgb(58,68,46));}
+ else if(g.stats.weapon==7){c.rect(x-61,y-7,122,29,glove);c.rect(x-46,y-22,92,24,hand);c.rect(x-42,y-39,84,49,dark);c.rect(x-37,y-44,74,35,rgb(78,60,105));c.rect(x-34,y-58,15,26,rgb(129,93,171));c.rect(x+19,y-58,15,26,rgb(129,93,171));c.rect(x-30,y-56,8,17,rgb(203,130,249));c.rect(x+22,y-56,8,17,rgb(203,130,249));c.rect(x-13,y-45,26,21,rgb(44,30,65));c.rect(x-8,y-42,16,16,rgb(168,94,228));if(g.blast>0&&g.blastWeapon==7){c.line(x-26,y-58,x-9,y-70,rgb(238,182,255));c.line(x-9,y-70,x+9,y-59,rgb(248,219,255));c.line(x+9,y-59,x+26,y-58,rgb(238,182,255));}}
+ else{c.rect(x-68,y-8,136,35,glove);c.rect(x-50,y-20,100,24,hand);c.rect(x-40,y-57,80,73,dark);c.rect(x-34,y-61,68,53,rgb(109,101,52));c.rect(x-31,y-65,62,28,edge);c.rect(x-25,y-61,50,23,dark);c.rect(x-20,y-59,40,18,rgb(53,57,42));c.rect(x-28,y-31,56,7,rgb(214,146,54));c.rect(x-11,y-19,22,24,rgb(73,59,37));}
+ double total=fireDelay(g.stats.weapon);if(g.shotWeapon==g.stats.weapon&&g.shot>total-.085){int yy=y-51;Color flash=g.stats.weapon==4?rgb(111,255,220):g.stats.weapon==7?rgb(210,133,255):rgb(252,213,100);c.rect(x-6,yy-17,12,28,flash);c.rect(x-16,yy-7,32,9,flash);c.rect(x-4,yy-9,8,15,rgb(255,249,205));}
 }
 inline void scene(Canvas&c,const Game&g,const Art&art){
  std::array<double,SW> depth{};double ca=std::cos(g.a),sa=std::sin(g.a),px=-sa*.69,py=ca*.69;
@@ -156,7 +166,20 @@ inline void scene(Canvas&c,const Game&g,const Art&art){
   for(int X=std::max(0,x0);X<std::min(SW,x0+W);X++){if(z>=depth[X])continue;int u=(X-x0)*48/W;
     for(int Y=std::max(0,y0);Y<std::min(VIEW,y0+H);Y++){int v=(Y-y0)*64/H;Color col=s.p[v*48+u];if(col)c.p[Y*SW+X]=e->flash>0?mix(shade(col,lum),rgb(255,224,180),.42):shade(col,lum);}}
  }
+ if(g.blast>0&&g.blastWeapon==8){
+  double ox=g.impactX-g.x,oy=g.impactY-g.y,z=ca*ox+sa*oy,lateral=-sa*ox+ca*oy;
+  if(z>.15&&visible(g.world,g.x,g.y,g.impactX,g.impactY)){
+   int mid=int(SW/2.+lateral/z/.69*SW/2.),cy=VIEW/2;
+   double growth=clamp((.35-g.blast)/.35,0,1);
+   int radius=std::clamp(int((.3+.75*growth)*VIEW/z),8,160);
+   for(int X=std::max(0,mid-radius);X<std::min(SW,mid+radius);X++)if(z<depth[X]+.12)for(int Y=std::max(0,cy-radius);Y<std::min(VIEW,cy+radius);Y++){
+    double d=std::hypot(double(X-mid),double(Y-cy))/radius;double noise=double(hash(X/3,Y/3,int(growth*8))%100)/100.;
+    if(d+noise*.22<1){Color col=d<.35?rgb(255,235,136):d<.65?rgb(247,158,50):rgb(142,67,30);c.p[Y*SW+X]=mix(c.p[Y*SW+X],col,.85*(1-growth*.55));}
+   }
+  }
+ }
  weapon(c,g);
+ if(g.blast>0)c.tint(g.blastWeapon==7?rgb(164,92,245):rgb(244,147,48),g.blast*.45,0,VIEW);
  if(g.damage>0)c.tint(rgb(172,26,24),g.damage*.48,0,VIEW);
  Color white=rgb(204,220,197),gold=rgb(222,176,86);
  c.rect(316,VIEW/2,3,1,white);c.rect(322,VIEW/2,3,1,white);c.rect(320,VIEW/2-4,1,3,white);c.rect(320,VIEW/2+2,1,3,white);
@@ -166,7 +189,7 @@ inline void scene(Canvas&c,const Game&g,const Art&art){
  c.rect(0,VIEW,SW,SH-VIEW,rgb(20,30,31));c.rect(0,VIEW,SW,2,rgb(109,129,117));
  auto label=rgb(139,163,148),value=rgb(235,230,192);
  text(c,12,VIEW+8,"HEALTH",1,label);text(c,12,VIEW+20,num(g.stats.health),3,g.stats.health<30?rgb(225,83,72):value);c.frame(81,VIEW+22,86,12,rgb(93,112,104));c.rect(83,VIEW+24,int(82*g.stats.health/100.),8,g.stats.health<30?rgb(201,67,59):rgb(100,166,113));
- text(c,183,VIEW+8,weaponName(g.stats.weapon),1,label);text(c,183,VIEW+20,(g.infinite?"INF":num(g.ammoClip())+"/"+num(g.ammoReserve())),3,value);
+ text(c,183,VIEW+8,num(g.stats.weapon)+" / "+weaponName(g.stats.weapon),1,label);text(c,183,VIEW+20,(g.infinite?"INF":num(g.ammoClip())+"/"+num(g.ammoReserve())),3,value);
  text(c,352,VIEW+8,"CLEARANCE",1,label);text(c,352,VIEW+20,g.card?"CARD FOUND":"NO CARD",2,g.card?rgb(113,211,137):gold);if(g.world.powerRequired)text(c,352,VIEW+40,"FUSES "+num(g.fuses)+"/"+num(g.world.powerRequired),1,g.fuses==g.world.powerRequired?rgb(113,211,137):gold);
  text(c,511,VIEW+8,"NEUTRALIZED",1,label);text(c,511,VIEW+22,num(g.stats.kills),3,value);text(c,577,VIEW+24,"S:"+num(g.stats.secrets),1,label);
  text(c,8,VIEW-19,g.world.title,1,white);if(g.map)drawMap(c,g);

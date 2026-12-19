@@ -4,7 +4,7 @@ SDL_FLAGS := $(shell pkg-config --cflags --libs sdl2 2>/dev/null || printf '%s' 
 BIN := build/macaque-outbreak
 .PHONY: all test clean
 all: $(BIN)
-$(BIN): src/main.cpp src/game.hpp src/render.hpp src/sdl_compat.hpp
+$(BIN): src/main.cpp src/game.hpp src/render.hpp src/sdl_compat.hpp src/sound.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $(BIN) $(SDL_FLAGS)
 test: all

@@ -3,7 +3,7 @@
 import hashlib, re, shutil, struct, subprocess, tempfile, zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-VERSION='0.2.0'
+VERSION='0.3.0'
 def icon(path):
     size=128
     pixels=bytearray()
@@ -48,7 +48,7 @@ Priority: optional
 Depends: libc6 (>= {glibc_min}), libstdc++6 (>= 13.2), libgcc-s1, libsdl2-2.0-0 (>= 2.0.18)
 Description: Original native retro first-person horror game
  An offline standalone Macaque Classic game with a 20-sector campaign, two hidden bonus sectors,
- four weapons, original raycast graphics, bosses and checkpoint saves.
+ eight weapons, stereo sound effects, bosses and checkpoint saves.
 ''')
         paths=[p for p in root.rglob('*') if p.is_file() and not p.is_relative_to(debian)]
         (debian/'md5sums').write_text(''.join(hashlib.md5(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(root))+'\n' for p in sorted(paths)))

@@ -17,7 +17,7 @@ constexpr double PI=3.14159265358979323846;
 inline double dist(double ax,double ay,double bx,double by){return std::hypot(ax-bx,ay-by);}
 inline double clamp(double n,double a,double b){return std::max(a,std::min(b,n));}
 inline double wrap(double a){while(a>PI)a-=2*PI;while(a<-PI)a+=2*PI;return a;}
-enum class Kind { Walker,Runner,Warden,Ammo,Shells,Med,Card,Scatter,Exit,Crawler,Spitter,Brute,Overseer,SMG,Plasma,SMGAmmo,PlasmaAmmo,Fuse,SecretExit,Count };
+enum class Kind { Walker,Runner,Warden,Ammo,Shells,Med,Card,Scatter,Exit,Crawler,Spitter,Brute,Overseer,SMG,Plasma,SMGAmmo,PlasmaAmmo,Fuse,SecretExit,Magnum,Carbine,ArcGun,Launcher,MagnumAmmo,CarbineAmmo,ArcAmmo,Rockets,Count };
 constexpr int CampaignLevels=20,TotalLevels=22;
 inline bool boss(Kind k){return k==Kind::Warden||k==Kind::Brute||k==Kind::Overseer;}
 inline bool enemy(Kind k){return k==Kind::Walker||k==Kind::Runner||k==Kind::Crawler||k==Kind::Spitter||boss(k);}
@@ -88,7 +88,7 @@ inline World extendedWorld(int n){
  if(d.branch>=0)put(Kind::SecretExit,d.hidden);else if(n>=9)put(Kind::Plasma,d.hidden);else put(Kind::SMG,d.hidden);
  return w;
 }
-inline World makeWorld(int n){
+inline World baseWorld(int n){
  if(n>=3)return extendedWorld(n);
  World w;w.theme=n;w.bossRequired=n==2;for(auto& row:w.tiles)row=std::string(MW,'#');
  if(n==0){
@@ -119,6 +119,28 @@ inline World makeWorld(int n){
  }
  return w;
 }
+// New arsenal is added to existing maps without moving exits, keys or secrets.
+constexpr int WeaponCount=8;
+constexpr std::array<int,4> extraCap={6,30,8,1},extraSupply={12,40,12,4},extraUnlock={1,4,9,13};
+constexpr std::array<Kind,4> extraKind={Kind::Magnum,Kind::Carbine,Kind::ArcGun,Kind::Launcher};
+constexpr std::array<Kind,4> extraAmmoKind={Kind::MagnumAmmo,Kind::CarbineAmmo,Kind::ArcAmmo,Kind::Rockets};
+inline World makeWorld(int n){
+ World w=baseWorld(n);std::array<bool,MW*MH> room{};std::queue<std::pair<int,int>> q;q.push({int(w.sx),int(w.sy)});room[int(w.sy)*MW+int(w.sx)]=true;
+ while(!q.empty()){auto[x,y]=q.front();q.pop();for(auto[dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){int X=x+dx,Y=y+dy;if(X<=0||Y<=0||X>=MW-1||Y>=MH-1||room[Y*MW+X]||w.get(X,Y)!='.')continue;room[Y*MW+X]=true;q.push({X,Y});}}
+ auto occupied=[&](int x,int y){if(int(w.sx)==x&&int(w.sy)==y)return true;for(auto&e:w.entities)if(int(e.x)==x&&int(e.y)==y)return true;return false;};
+ auto place=[&](Kind k,double cx,double cy,bool spawnRoom){double best=1e9;int X=-1,Y=-1;for(int y=1;y<MH-1;y++)for(int x=1;x<MW-1;x++){
+  if(w.get(x,y)!='.'||occupied(x,y)||(spawnRoom&&!room[y*MW+x]))continue;
+  double d=dist(cx,cy,x+.5,y+.5);if(d<best){best=d;X=x;Y=y;}
+ }if(X>=0&&best<(spawnRoom?8:3.5))w.put(k,X,Y);};
+ std::vector<Entity> original=w.entities;
+ for(int i=0;i<4;i++)if(n>=extraUnlock[i]){
+  place(extraKind[i],w.sx,w.sy,true);
+  // Supplies appear next to regular ammo caches; each weapon also has a
+  // small guaranteed refill at the next checkpoint.
+  int count=0;for(const auto&e:original)if(e.kind==Kind::Ammo||e.kind==Kind::Shells){if((count++ + n+i)%2==0)place(extraAmmoKind[i],e.x,e.y,false);}
+ }
+ return w;
+}
 struct Ray {double d=40;int x=0,y=0,side=0;char wall='#';double u=0;};
 inline Ray cast(const World&w,double x,double y,double dx,double dy){
  int mx=int(x),my=int(y);double ddx=std::abs(dx)<1e-9?1e10:std::abs(1/dx),ddy=std::abs(dy)<1e-9?1e10:std::abs(1/dy);
@@ -129,73 +151,100 @@ inline Ray cast(const World&w,double x,double y,double dx,double dy){
 }
 inline bool visible(const World&w,double x,double y,double X,double Y){double d=dist(x,y,X,Y);if(d<.001)return true;auto r=cast(w,x,y,(X-x)/d,(Y-y)/d);return r.d>=d-.10;}
 inline bool freeAt(const World&w,double x,double y,double r=.20){return !w.solid(x-r,y-r)&&!w.solid(x+r,y-r)&&!w.solid(x-r,y+r)&&!w.solid(x+r,y+r);}
-struct Stats {int health=100,clip=8,reserve=50,shellClip=4,shells=12,weapon=1,kills=0,secrets=0;bool scatter=false;int smgClip=24,smgAmmo=48,plasmaClip=12,plasmaAmmo=24;bool smg=false,plasma=false;};
-inline const char* weaponName(int n){return n==1?"PISTOL":n==2?"SCATTERGUN":n==3?"SMG":"PLASMA";}
-inline double fireDelay(int n){return n==1?.27:n==2?.65:n==3?.115:.42;}
+struct Stats {int health=100,clip=8,reserve=50,shellClip=4,shells=12,weapon=1,kills=0,secrets=0;bool scatter=false;int smgClip=24,smgAmmo=48,plasmaClip=12,plasmaAmmo=24;bool smg=false,plasma=false;std::array<int,4> extraClip=extraCap,extraAmmo=extraSupply;unsigned extraOwned=0;};
+inline const char* weaponName(int n){constexpr const char* names[]={"PISTOL","SCATTERGUN","SMG","PLASMA","MAGNUM","CARBINE","ARC GUN","ROCKET LAUNCHER"};return n>=1&&n<=WeaponCount?names[n-1]:"UNKNOWN";}
+inline double fireDelay(int n){constexpr double delay[]={.27,.65,.115,.42,.52,.16,.72,1.1};return delay[std::clamp(n,1,WeaponCount)-1];}
+inline int weaponCap(int n){constexpr int cap[]={8,4,24,12,6,30,8,1};return cap[std::clamp(n,1,WeaponCount)-1];}
+inline bool owns(const Stats&s,int n){return n==1||(n==2&&s.scatter)||(n==3&&s.smg)||(n==4&&s.plasma)||(n>=5&&n<=WeaponCount&&(s.extraOwned&(1u<<(n-5))));}
+inline void unlockAll(Stats&s){s.scatter=s.smg=s.plasma=true;s.extraOwned=15;}
+
 struct Checkpoint {int level=0,difficulty=1;Stats stats;};
 inline bool valid(const Checkpoint&c){
- auto s=c.stats;return c.level>=0&&c.level<TotalLevels&&c.difficulty>=0&&c.difficulty<3&&s.health>0&&s.health<=100&&s.clip>=0&&s.clip<=8&&s.reserve>=0&&s.reserve<=999&&s.shellClip>=0&&s.shellClip<=4&&s.shells>=0&&s.shells<=999&&s.weapon>=1&&s.weapon<=4&&(s.weapon!=2||s.scatter)&&(s.weapon!=3||s.smg)&&(s.weapon!=4||s.plasma)&&s.smgClip>=0&&s.smgClip<=24&&s.smgAmmo>=0&&s.smgAmmo<=999&&s.plasmaClip>=0&&s.plasmaClip<=12&&s.plasmaAmmo>=0&&s.plasmaAmmo<=999&&s.kills>=0&&s.kills<=1000&&s.secrets>=0&&s.secrets<=TotalLevels;
+ auto s=c.stats;if(s.extraOwned>15)return false;for(int i=0;i<4;i++)if(s.extraClip[i]<0||s.extraClip[i]>extraCap[i]||s.extraAmmo[i]<0||s.extraAmmo[i]>999)return false;return c.level>=0&&c.level<TotalLevels&&c.difficulty>=0&&c.difficulty<3&&s.health>0&&s.health<=100&&s.clip>=0&&s.clip<=8&&s.reserve>=0&&s.reserve<=999&&s.shellClip>=0&&s.shellClip<=4&&s.shells>=0&&s.shells<=999&&s.weapon>=1&&s.weapon<=WeaponCount&&owns(s,s.weapon)&&s.smgClip>=0&&s.smgClip<=24&&s.smgAmmo>=0&&s.smgAmmo<=999&&s.plasmaClip>=0&&s.plasmaClip<=12&&s.plasmaAmmo>=0&&s.plasmaAmmo<=999&&s.kills>=0&&s.kills<=1000&&s.secrets>=0&&s.secrets<=TotalLevels;
 }
 inline std::filesystem::path savePath(){const char*x=std::getenv("XDG_DATA_HOME");const char*h=std::getenv("HOME");return (x&&*x?std::filesystem::path(x):std::filesystem::path(h?h:".")/".local/share")/"MacaqueOS/MacaqueOutbreak/checkpoint";}
 inline bool readCheckpoint(const std::filesystem::path&p,Checkpoint&c){
  std::ifstream f(p);std::string magic;int sc;Checkpoint q;
- if(!(f>>magic>>q.level>>q.difficulty>>q.stats.health>>q.stats.clip>>q.stats.reserve>>q.stats.shellClip>>q.stats.shells>>q.stats.weapon>>q.stats.kills>>q.stats.secrets>>sc)||(magic!="OUTBREAK1"&&magic!="OUTBREAK2")||(sc!=0&&sc!=1))return false;
- if(magic=="OUTBREAK2"){int smg,plasma;if(!(f>>q.stats.smgClip>>q.stats.smgAmmo>>q.stats.plasmaClip>>q.stats.plasmaAmmo>>smg>>plasma)||(smg!=0&&smg!=1)||(plasma!=0&&plasma!=1))return false;q.stats.smg=smg;q.stats.plasma=plasma;}
+ if(!(f>>magic>>q.level>>q.difficulty>>q.stats.health>>q.stats.clip>>q.stats.reserve>>q.stats.shellClip>>q.stats.shells>>q.stats.weapon>>q.stats.kills>>q.stats.secrets>>sc)||(magic!="OUTBREAK1"&&magic!="OUTBREAK2"&&magic!="OUTBREAK3")||(sc!=0&&sc!=1))return false;
+ if(magic=="OUTBREAK2"||magic=="OUTBREAK3"){int smg,plasma;if(!(f>>q.stats.smgClip>>q.stats.smgAmmo>>q.stats.plasmaClip>>q.stats.plasmaAmmo>>smg>>plasma)||(smg!=0&&smg!=1)||(plasma!=0&&plasma!=1))return false;q.stats.smg=smg;q.stats.plasma=plasma;}
  else if(q.level>2||q.stats.weapon>2)return false;
+ if(magic=="OUTBREAK2"&&q.stats.weapon>4)return false;
+ if(magic=="OUTBREAK3"){if(!(f>>q.stats.extraOwned))return false;for(int i=0;i<4;i++)if(!(f>>q.stats.extraClip[i]>>q.stats.extraAmmo[i]))return false;}
  std::string tail;if(f>>tail)return false;q.stats.scatter=sc;if(!valid(q))return false;c=q;return true;
 }
 inline bool writeCheckpoint(const std::filesystem::path&p,const Checkpoint&c){
  if(!valid(c))return false;
  std::error_code ec;std::filesystem::create_directories(p.parent_path(),ec);if(ec)return false;
  auto tmp=p;tmp+=".tmp";std::ofstream f(tmp,std::ios::trunc);auto s=c.stats;
- f<<"OUTBREAK2 "<<c.level<<' '<<c.difficulty<<' '<<s.health<<' '<<s.clip<<' '<<s.reserve<<' '<<s.shellClip<<' '<<s.shells<<' '<<s.weapon<<' '<<s.kills<<' '<<s.secrets<<' '<<s.scatter<<' '<<s.smgClip<<' '<<s.smgAmmo<<' '<<s.plasmaClip<<' '<<s.plasmaAmmo<<' '<<s.smg<<' '<<s.plasma<<'\n';f.close();if(!f){std::filesystem::remove(tmp,ec);return false;}std::filesystem::rename(tmp,p,ec);if(ec){std::error_code cleanup;std::filesystem::remove(tmp,cleanup);return false;}return true;
+ f<<"OUTBREAK3 "<<c.level<<' '<<c.difficulty<<' '<<s.health<<' '<<s.clip<<' '<<s.reserve<<' '<<s.shellClip<<' '<<s.shells<<' '<<s.weapon<<' '<<s.kills<<' '<<s.secrets<<' '<<s.scatter<<' '<<s.smgClip<<' '<<s.smgAmmo<<' '<<s.plasmaClip<<' '<<s.plasmaAmmo<<' '<<s.smg<<' '<<s.plasma<<' '<<s.extraOwned;for(int i=0;i<4;i++)f<<' '<<s.extraClip[i]<<' '<<s.extraAmmo[i];f<<'\n';f.close();if(!f){std::filesystem::remove(tmp,ec);return false;}std::filesystem::rename(tmp,p,ec);if(ec){std::error_code cleanup;std::filesystem::remove(tmp,cleanup);return false;}return true;
 }
-enum class Cue {None,Shot,Scatter,Pickup,Door,Hit,Dead,Empty,Reload,Alert};
+enum class Cue {None,Shot,Scatter,Pickup,Door,Hit,Dead,Empty,Reload,Alert,SMGShot,PlasmaShot,MagnumShot,CarbineShot,ArcShot,RocketShot,Explosion,Step,StepMetal,StepWater,RunnerGrowl,CrawlerHiss,SpitterGrowl,BossRoar,EnemyHit,EnemyDeath,EnemyAttack,Spit,Medkit,Keycard,FusePower,Secret,Denied,Lift,Victory,Equip,Ready,Switch,Menu,Heartbeat,Count};
+struct SoundEvent {Cue cue;double pan=0,gain=1;};
+inline Cue enemyVoice(Kind k){return boss(k)?Cue::BossRoar:k==Kind::Runner?Cue::RunnerGrowl:k==Kind::Crawler?Cue::CrawlerHiss:k==Kind::Spitter?Cue::SpitterGrowl:Cue::Alert;}
+
 struct Game {
- World world;Stats stats;Checkpoint start;int level=0,difficulty=1,fuses=0;double x=3.5,y=4.5,a=0,time=0,bob=0,shot=0,reload=0,damage=0,noticeTime=0,step=0;bool card=false,flashlight=true,map=false,dead=false,won=false,god=false,infinite=false,cheated=false,practice=false;std::string notice;Cue cue=Cue::None;
+ World world;Stats stats;Checkpoint start;int level=0,difficulty=1,fuses=0,shotWeapon=1,blastWeapon=0;double x=3.5,y=4.5,a=0,time=0,bob=0,shot=0,reload=0,damage=0,noticeTime=0,step=0,stepDistance=0,blast=0,impactX=0,impactY=0,heartbeat=0,ambientClock=0;bool card=false,flashlight=true,map=false,dead=false,won=false,god=false,infinite=false,cheated=false,practice=false;std::string notice;std::vector<SoundEvent> sounds;
+ void emit(Cue c,double pan=0,double gain=1){if(sounds.size()<48)sounds.push_back({c,pan,gain});}
+ void spatial(Cue c,double X,double Y,double gain=1){double d=dist(x,y,X,Y);emit(c,std::sin(wrap(std::atan2(Y-y,X-x)-a)),gain/(1+d*.22));}
  void say(std::string t,double seconds=2.5){notice=std::move(t);noticeTime=seconds;}
  void load(Checkpoint cp,bool keepCheats=false){bool g=god,i=infinite,ch=cheated,pr=practice;*this=Game();if(keepCheats){god=g;infinite=i;cheated=ch;}practice=pr;start=cp;level=cp.level;difficulty=cp.difficulty;stats=cp.stats;world=makeWorld(level);x=world.sx;y=world.sy;a=world.angle;say(world.brief,5);}
- void newGame(int diff,bool training=false,int sector=0){practice=training;Checkpoint cp;cp.difficulty=diff;cp.level=training?sector:0;load(cp);practice=training;if(training){stats.scatter=stats.smg=stats.plasma=true;stats.shells=50;stats.reserve=200;infinite=true;god=true;start.stats=stats;}}
+ void newGame(int diff,bool training=false,int sector=0){practice=training;Checkpoint cp;cp.difficulty=diff;cp.level=training?sector:0;load(cp);practice=training;if(training){unlockAll(stats);stats.shells=50;stats.reserve=200;infinite=true;god=true;start.stats=stats;}}
  void move(double forward,double strafe,double dt,bool sprint){
-  double speed=(sprint?3.7:2.5)*dt,dx=(std::cos(a)*forward-std::sin(a)*strafe)*speed,dy=(std::sin(a)*forward+std::cos(a)*strafe)*speed;
+  double ox=x,oy=y;double speed=(sprint?3.7:2.5)*dt,dx=(std::cos(a)*forward-std::sin(a)*strafe)*speed,dy=(std::sin(a)*forward+std::cos(a)*strafe)*speed;
   if(freeAt(world,x+dx,y))x+=dx;
   if(freeAt(world,x,y+dy))y+=dy;
-  bob+=(std::abs(forward)+std::abs(strafe))*dt*10;step=std::min(1.,std::abs(forward)+std::abs(strafe));
+  double walked=dist(ox,oy,x,y);bob+=walked*4;step=walked>.0001?1:0;stepDistance+=walked;
+  if(stepDistance>=(sprint?.85:.65)){stepDistance=0;emit(world.theme==8?Cue::StepWater:(world.theme==3||world.theme==6)?Cue::StepMetal:Cue::Step,0,sprint?.9:.6);}
  }
- int&clip(){return stats.weapon==1?stats.clip:stats.weapon==2?stats.shellClip:stats.weapon==3?stats.smgClip:stats.plasmaClip;}
- int ammoClip()const{return stats.weapon==1?stats.clip:stats.weapon==2?stats.shellClip:stats.weapon==3?stats.smgClip:stats.plasmaClip;}
- int&reserve(){return stats.weapon==1?stats.reserve:stats.weapon==2?stats.shells:stats.weapon==3?stats.smgAmmo:stats.plasmaAmmo;}
- int ammoReserve()const{return stats.weapon==1?stats.reserve:stats.weapon==2?stats.shells:stats.weapon==3?stats.smgAmmo:stats.plasmaAmmo;}
- int capacity()const{return stats.weapon==1?8:stats.weapon==2?4:stats.weapon==3?24:12;}
- void equip(int n){if(n==1||(n==2&&stats.scatter)||(n==3&&stats.smg)||(n==4&&stats.plasma)){stats.weapon=n;reload=0;}}
- void reloading(){if(reload<=0&&clip()<capacity()&&(reserve()>0||infinite)){reload=stats.weapon==1?.7:1.;cue=Cue::Reload;say("RELOADING",reload);}}
+ int&clip(){return stats.weapon==1?stats.clip:stats.weapon==2?stats.shellClip:stats.weapon==3?stats.smgClip:stats.weapon==4?stats.plasmaClip:stats.extraClip[stats.weapon-5];}
+ int ammoClip()const{return stats.weapon==1?stats.clip:stats.weapon==2?stats.shellClip:stats.weapon==3?stats.smgClip:stats.weapon==4?stats.plasmaClip:stats.extraClip[stats.weapon-5];}
+ int&reserve(){return stats.weapon==1?stats.reserve:stats.weapon==2?stats.shells:stats.weapon==3?stats.smgAmmo:stats.weapon==4?stats.plasmaAmmo:stats.extraAmmo[stats.weapon-5];}
+ int ammoReserve()const{return stats.weapon==1?stats.reserve:stats.weapon==2?stats.shells:stats.weapon==3?stats.smgAmmo:stats.weapon==4?stats.plasmaAmmo:stats.extraAmmo[stats.weapon-5];}
+ int capacity()const{return weaponCap(stats.weapon);}
+ void equip(int n){if(owns(stats,n)&&stats.weapon!=n){stats.weapon=n;reload=0;emit(Cue::Equip);}}
+ void reloading(){if(reload<=0&&clip()<capacity()&&(reserve()>0||infinite)){reload=stats.weapon==1?.7:stats.weapon==8?1.5:stats.weapon==5?1.25:1.;emit(Cue::Reload);say("RELOADING",reload);}}
  bool shoot(){
   if(dead||won||shot>0||reload>0)return false;
-  if(clip()<=0&&!infinite){cue=Cue::Empty;reloading();shot=.18;return false;}
+  if(clip()<=0&&!infinite){emit(Cue::Empty);reloading();shot=.18;shotWeapon=0;return false;}
   if(!infinite)--clip();
-  int power=stats.weapon==1||stats.weapon==3?1:stats.weapon==2?4:6;shot=fireDelay(stats.weapon);cue=stats.weapon==2||stats.weapon==4?Cue::Scatter:Cue::Shot;
+  constexpr int powers[]={1,4,1,6,5,2,4,12};constexpr Cue gunCues[]={Cue::Shot,Cue::Scatter,Cue::SMGShot,Cue::PlasmaShot,Cue::MagnumShot,Cue::CarbineShot,Cue::ArcShot,Cue::RocketShot};
+  int power=powers[stats.weapon-1];shot=fireDelay(stats.weapon);shotWeapon=stats.weapon;emit(gunCues[stats.weapon-1]);
   Entity*hit=nullptr;double best=100;
   for(auto&e:world.entities){if(!e.alive||!enemy(e.kind))continue;double d=dist(x,y,e.x,e.y),ang=std::abs(wrap(std::atan2(e.y-y,e.x-x)-a));double tolerance=std::atan2(boss(e.kind)?.45:.24,d)+(stats.weapon==2?.08:0);
-   if(d<best&&d<(stats.weapon==2?8:15)&&ang<tolerance&&visible(world,x,y,e.x,e.y)){hit=&e;best=d;}if(d<9)e.alert=true;}
-  if(hit){hit->hp-=power;hit->flash=.16;if(hit->hp<=0){hit->alive=false;stats.kills++;say("THREAT NEUTRALIZED",.8);}}
+   if(d<best&&d<(stats.weapon==2?8:15)&&ang<tolerance&&visible(world,x,y,e.x,e.y)){hit=&e;best=d;}if(d<9&&!e.alert){e.alert=true;spatial(enemyVoice(e.kind),e.x,e.y,.7);}}
+  auto strike=[&](Entity&e,int damage){e.hp-=damage;e.flash=.16;if(e.hp<=0){e.alive=false;stats.kills++;spatial(Cue::EnemyDeath,e.x,e.y);say("THREAT NEUTRALIZED",.8);}else spatial(Cue::EnemyHit,e.x,e.y,.75);};
+  if(stats.weapon==8){
+   auto ray=cast(world,x,y,std::cos(a),std::sin(a));double range=std::min(15.,std::max(.05,ray.d-.15));double X=hit?hit->x:x+std::cos(a)*range,Y=hit?hit->y:y+std::sin(a)*range;
+   for(auto&e:world.entities)if(e.alive&&enemy(e.kind)&&dist(X,Y,e.x,e.y)<1.8&&visible(world,X,Y,e.x,e.y))strike(e,&e==hit?power:6);
+   blast=.35;blastWeapon=8;impactX=X;impactY=Y;spatial(Cue::Explosion,X,Y,1.2);if(dist(x,y,X,Y)<1.5&&visible(world,x,y,X,Y))hurt(10);
+  }else if(hit){
+   strike(*hit,power);
+   if(stats.weapon==7){int chained=0;for(auto&e:world.entities)if(&e!=hit&&e.alive&&enemy(e.kind)&&dist(e.x,e.y,hit->x,hit->y)<2.2&&visible(world,hit->x,hit->y,e.x,e.y)&&chained<2){strike(e,3);++chained;}blast=.13;blastWeapon=7;impactX=hit->x;impactY=hit->y;}
+  }
   return true;
  }
- void hurt(int n){if(god)return;stats.health=std::max(0,stats.health-n);damage=.3;cue=Cue::Hit;if(stats.health==0){dead=true;cue=Cue::Dead;}}
+ void hurt(int n){if(god)return;stats.health=std::max(0,stats.health-n);damage=.3;emit(Cue::Hit);if(stats.health==0){dead=true;emit(Cue::Dead);}}
  int use(){
   auto ray=cast(world,x,y,std::cos(a),std::sin(a));
-  if(ray.d<1.5&&(ray.wall=='D'||ray.wall=='S')){world.tiles[ray.y][ray.x]='.';cue=Cue::Door;if(ray.wall=='S'){stats.secrets++;say("SECRET CACHE FOUND",3);}else say("BULKHEAD OPEN",1.2);return 1;}
+  if(ray.d<1.5&&(ray.wall=='D'||ray.wall=='S')){world.tiles[ray.y][ray.x]='.';emit(ray.wall=='S'?Cue::Secret:Cue::Door);if(ray.wall=='S'){stats.secrets++;say("SECRET CACHE FOUND",3);}else say("BULKHEAD OPEN",1.2);return 1;}
   for(auto&e:world.entities)if(e.alive&&(e.kind==Kind::Exit||e.kind==Kind::SecretExit)&&dist(x,y,e.x,e.y)<1.7&&visible(world,x,y,e.x,e.y)){
-   if(!card){say("ACCESS CARD REQUIRED",2);return 0;}
-   if(fuses<world.powerRequired){say("POWER FUSES REQUIRED",2);return 0;}
-   if(world.bossRequired&&std::any_of(world.entities.begin(),world.entities.end(),[](auto&v){return boss(v.kind)&&v.alive;})){say("SECTOR GUARDIAN STILL ACTIVE",2);return 0;}
-   if(level==CampaignLevels-1){won=true;return 3;}
+   if(!card){emit(Cue::Denied);say("ACCESS CARD REQUIRED",2);return 0;}
+   if(fuses<world.powerRequired){emit(Cue::Denied);say("POWER FUSES REQUIRED",2);return 0;}
+   if(world.bossRequired&&std::any_of(world.entities.begin(),world.entities.end(),[](auto&v){return boss(v.kind)&&v.alive;})){emit(Cue::Denied);say("SECTOR GUARDIAN STILL ACTIVE",2);return 0;}
+   if(level==CampaignLevels-1){won=true;emit(Cue::Victory);return 3;}
    int next=level==20?6:level==21?15:level+1;
    if(e.kind==Kind::SecretExit){if(level==5)next=20;else if(level==14)next=21;else return 0;}
-   Checkpoint cp{next,difficulty,stats};cp.stats.health=std::max(35,stats.health);cp.stats.reserve=std::clamp(stats.reserve+16,0,999);cp.stats.shells=std::min(999,stats.shells+4);if(stats.smg)cp.stats.smgAmmo=std::min(999,stats.smgAmmo+24);if(stats.plasma)cp.stats.plasmaAmmo=std::min(999,stats.plasmaAmmo+6);load(cp,true);return 2;
+   Checkpoint cp{next,difficulty,stats};cp.stats.health=std::max(35,stats.health);cp.stats.reserve=std::clamp(stats.reserve+16,0,999);cp.stats.shells=std::min(999,stats.shells+4);if(stats.smg)cp.stats.smgAmmo=std::min(999,stats.smgAmmo+24);if(stats.plasma)cp.stats.plasmaAmmo=std::min(999,stats.plasmaAmmo+6);for(int i=0;i<4;i++)if(cp.stats.extraOwned&(1u<<i))cp.stats.extraAmmo[i]=std::min(999,cp.stats.extraAmmo[i]+std::max(1,extraSupply[i]/3));load(cp,true);emit(Cue::Lift);return 2;
   }
   return 0;
  }
  void pickup(Entity&e){
+  for(int i=0;i<4;i++)if(e.kind==extraKind[i]||e.kind==extraAmmoKind[i]){
+   bool fresh=e.kind==extraKind[i]&&!owns(stats,i+5);if(!fresh&&stats.extraAmmo[i]>=999)return;
+   if(fresh){stats.extraOwned|=1u<<i;equip(i+5);say(std::string(weaponName(i+5))+" ACQUIRED",3);emit(Cue::Equip);}
+   else{stats.extraAmmo[i]=std::min(999,stats.extraAmmo[i]+extraSupply[i]);say("+"+std::to_string(extraSupply[i])+" "+weaponName(i+5)+" AMMO");emit(Cue::Pickup);}
+   e.alive=false;return;
+  }
   switch(e.kind){
    case Kind::Ammo:stats.reserve=std::min(999,stats.reserve+16);say("+16 PISTOL ROUNDS");break;
    case Kind::Shells:stats.shells=std::min(999,stats.shells+8);say("+8 SHELLS");break;
@@ -209,24 +258,26 @@ struct Game {
    case Kind::Scatter:stats.shells=std::min(999,stats.shells+6);if(stats.scatter)say("+6 SHELLS");else{stats.scatter=true;equip(2);say("SCATTERGUN ACQUIRED",3);}break;
    default:return;
   }
-  e.alive=false;cue=Cue::Pickup;
+  e.alive=false;emit(e.kind==Kind::Med?Cue::Medkit:e.kind==Kind::Card?Cue::Keycard:e.kind==Kind::Fuse?Cue::FusePower:Cue::Pickup);
  }
  void tick(double dt){
   if(dead||won)return;
-  dt=clamp(dt,0,.06);time+=dt;shot=std::max(0.,shot-dt);damage=std::max(0.,damage-dt);noticeTime=std::max(0.,noticeTime-dt);
-  if(reload>0){reload-=dt;if(reload<=0){int n=infinite?capacity()-clip():std::min(capacity()-clip(),reserve());clip()+=n;if(!infinite)reserve()-=n;reload=0;}}
+  dt=clamp(dt,0,.06);time+=dt;shot=std::max(0.,shot-dt);damage=std::max(0.,damage-dt);noticeTime=std::max(0.,noticeTime-dt);blast=std::max(0.,blast-dt);heartbeat-=dt;ambientClock-=dt;
+  if(stats.health<30&&heartbeat<=0&&!god){emit(Cue::Heartbeat,0,.65);heartbeat=.85;}
+  if(reload>0){reload-=dt;if(reload<=0){int n=infinite?capacity()-clip():std::min(capacity()-clip(),reserve());clip()+=n;if(!infinite)reserve()-=n;reload=0;emit(Cue::Ready);}}
   for(auto&e:world.entities)if(e.alive){double d=dist(x,y,e.x,e.y);
    if(!enemy(e.kind)){if(d<.48&&e.kind!=Kind::Exit&&e.kind!=Kind::SecretExit)pickup(e);continue;}
    e.phase+=dt;e.flash=std::max(0.,e.flash-dt);e.cooldown=std::max(0.,e.cooldown-dt);
-   bool sight=d<9&&visible(world,e.x,e.y,x,y);if(sight)e.alert=true;
+   bool sight=d<9&&visible(world,e.x,e.y,x,y);if(sight&&!e.alert){e.alert=true;spatial(enemyVoice(e.kind),e.x,e.y);}
+   if(sight&&ambientClock<=0){spatial(enemyVoice(e.kind),e.x,e.y,.45);ambientClock=3.5;}
    if(e.alert&&sight&&d>(e.kind==Kind::Spitter?3.2:.70)){
     double sp=(e.kind==Kind::Runner?1.45:e.kind==Kind::Crawler?1.85:e.kind==Kind::Spitter?.8:e.kind==Kind::Brute?.69:e.kind==Kind::Overseer?1.13:e.kind==Kind::Warden?1.05:.82)*(difficulty==0?.75:difficulty==2?1.25:1);double dx=(x-e.x)/d*sp*dt,dy=(y-e.y)/d*sp*dt;
     auto clear=[&](double X,double Y){if(!freeAt(world,X,Y,.19)||dist(X,Y,x,y)<.48)return false;for(const auto&o:world.entities)if(&o!=&e&&o.alive&&enemy(o.kind)&&dist(o.x,o.y,X,Y)<.42)return false;return true;};
     if(clear(e.x+dx,e.y))e.x+=dx;
     if(clear(e.x,e.y+dy))e.y+=dy;
    }
-   if(sight&&e.kind==Kind::Spitter&&d<5.5&&d>=.8&&e.cooldown<=0){e.cooldown=2.1;e.flash=.25;hurt(difficulty==0?4:difficulty==2?12:8);}
-   if(sight&&d<.80&&e.cooldown<=0){e.cooldown=1.05;int n=e.kind==Kind::Overseer?25:e.kind==Kind::Brute?20:e.kind==Kind::Warden?18:e.kind==Kind::Runner?12:e.kind==Kind::Crawler?7:8;hurt(difficulty==0?n/2:difficulty==2?n+4:n);}
+   if(sight&&e.kind==Kind::Spitter&&d<5.5&&d>=.8&&e.cooldown<=0){e.cooldown=2.1;e.flash=.25;spatial(Cue::Spit,e.x,e.y);hurt(difficulty==0?4:difficulty==2?12:8);}
+   if(sight&&d<.80&&e.cooldown<=0){e.cooldown=1.05;spatial(Cue::EnemyAttack,e.x,e.y);int n=e.kind==Kind::Overseer?25:e.kind==Kind::Brute?20:e.kind==Kind::Warden?18:e.kind==Kind::Runner?12:e.kind==Kind::Crawler?7:8;hurt(difficulty==0?n/2:difficulty==2?n+4:n);}
   }
  }
 };
