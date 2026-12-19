@@ -14,9 +14,9 @@ for(const route of Object.keys(E.ROUTES))for(const difficulty of Object.keys(E.D
   assert.equal(g.result,'won',route+' '+difficulty);
 }
 s=make({crew:2,difficulty:'hardcore'});s.food=0;s.water=0;while(!s.result&&s.day<50){if(s.pending)E.resolve(s,1);else E.rest(s);}assert.equal(s.result,'lost');assert(E.validate(s));assert(!E.validate({...s,wagon:-10}));assert(!E.validate({...s,route:'not-a-route'}));assert(!E.validate({...s,crew:[]}));assert(!E.validate({...s,log:[{day:1,message:123}]}));
-console.log('PASS: trade, supplies, hazards, repairs, treatment, cheats, all fifteen route/difficulty combinations, failure and save validation.');
+console.log('PASS: trade, supplies, hazards, repairs, treatment, cheats, all eighteen route/difficulty combinations, failure and save validation.');
 let horror=make({route:'hollow'});assert(E.ROUTES.hollow.hidden);assert(E.ROUTES.moonfang.hidden);
 let discover=make();E.gather(discover,'salvage');assert.deepEqual(discover.rumors,['hollow']);E.gather(discover,'salvage');assert.deepEqual(discover.rumors,['hollow','moonfang']);
 horror.pending='shamblingHorde';let before=horror.food;assert(E.resolve(horror,0));assert.equal(horror.food,before-12);
 horror=make({route:'moonfang'});horror.pending='moonlitAttack';before=horror.wagon;assert(E.resolve(horror,1));assert(horror.wagon<before);
-console.log('PASS: secret route discovery and both supernatural encounter branches.');
+console.log('PASS: secret route discovery and original supernatural encounter branches.');

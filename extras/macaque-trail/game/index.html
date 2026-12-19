@@ -3,7 +3,7 @@
 <title>Macaque Trail</title><link rel="stylesheet" href="style.css"></head>
 <body><header class="topbar">
   <a class="brand" href="#" id="home-link" aria-label="Macaque Trail home"><span class="brand-symbol" aria-hidden="true">✦</span><span>Macaque <strong>Trail</strong></span></a>
-  <nav aria-label="Game menu"><button id="new-btn" class="quiet">New journey</button><button id="saves-btn" class="quiet">Save &amp; load</button><button id="help-btn" class="quiet">Guide</button><button id="theme-btn" class="iconbutton" aria-label="Switch appearance" title="Switch appearance">◐</button><button id="sound-btn" class="iconbutton" aria-label="Toggle sound" title="Toggle sound">♪</button></nav>
+  <nav aria-label="Game menu"><button id="new-btn" class="quiet">New journey</button><button id="saves-btn" class="quiet">Save &amp; load</button><button id="arcade-btn" class="quiet">Arcade</button><button id="retro-btn" class="quiet" aria-label="Toggle retro graphics">Retro</button><button id="help-btn" class="quiet">Guide</button><button id="theme-btn" class="iconbutton" aria-label="Switch appearance" title="Switch appearance">◐</button><button id="sound-btn" class="iconbutton" aria-label="Toggle sound" title="Toggle sound">♪</button></nav>
 </header>
 <main class="shell">
 <section id="setup" class="setup-view">
@@ -38,7 +38,7 @@
           <label>Pace<select id="pace"></select></label><label>Rations<select id="ration"></select></label><label>Travel days<select id="travel-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
           <button id="travel-btn" class="button primary">Travel onward →</button>
         </div>
-        <div class="action-grid"><button id="rest-btn" class="button secondary">Rest a day</button><button id="gather-btn" class="button secondary">Explore &amp; gather</button><button id="repair-btn" class="button secondary">Repair wagon</button><button id="trade-btn" class="button secondary">Trading post</button></div>
+        <div class="action-grid"><button id="rest-btn" class="button secondary">Rest a day</button><button id="gather-btn" class="button secondary">Explore &amp; gather</button><button id="hunt-btn" class="button primary">Hunt wildlife</button><button id="bounty-btn" class="button primary" hidden>Hunt creatures</button><button id="repair-btn" class="button secondary">Repair wagon</button><button id="trade-btn" class="button secondary">Trading post</button></div>
         <p class="inline-note" id="action-note"></p>
       </section>
     </div>
@@ -52,5 +52,5 @@
 </main>
 <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><h2 id="modal-title"></h2><button id="modal-close" class="iconbutton" aria-label="Close">×</button></div><div id="modal-body" class="modal-body"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js"></script><script src="scene.js"></script><script src="app.js"></script>
+<script src="engine.js"></script><script src="scene.js"></script><script src="range.js"></script><script src="range-ui.js"></script><script src="app.js"></script>
 </body></html>

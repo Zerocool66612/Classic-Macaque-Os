@@ -78,5 +78,5 @@ function paint(canvas,terrain='prairie',weather='Clear',day=1,start=false,horror
 }
 function render(s,t){if(!s.canvas.isConnected||s.canvas.hidden)return;const c=s.canvas.getContext('2d');c.drawImage(s.bg,0,0);if(reduced)return;const r=rng(778);const rainy=s.weather==='Rain'||s.weather==='Storm',snow=s.weather==='Snow';if(rainy||snow){c.strokeStyle=rainy?'#e2f1eb65':'#fff8e3a0';c.fillStyle='#fff9e5c0';c.lineWidth=1.2;for(let i=0;i<95;i++){let x=(r()*s.w+(rainy?t*.065:t*.018))%s.w,y=(r()*s.h+t*(rainy?.24:.035))%s.h;if(rainy)line(c,[[x,y],[x-7,y+18]],'#e4f5f27c',1);else ellipse(c,x,y,1.5,1.5,'#fff9e5b0');}}else {for(let i=0;i<8;i++){const x=(r()*s.w+t*.008)%s.w,y=s.h*(.8+r()*.18);ellipse(c,x,y,1.1,1.1,'#fff1c46b');}}}
 let last=0;function loop(t){if(t-last>85){last=t;if(!document.hidden)for(const s of scenes.values()){if(s.canvas.getBoundingClientRect().width>0)render(s,t);}}requestAnimationFrame(loop);}requestAnimationFrame(loop);
-window.TrailScene={paint};
+window.TrailScene={paint,stop:canvas=>scenes.delete(canvas)};
 })();

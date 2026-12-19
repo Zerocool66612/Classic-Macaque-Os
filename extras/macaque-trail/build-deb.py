@@ -4,7 +4,7 @@ import argparse,hashlib,shutil,subprocess,tempfile
 from pathlib import Path
 from icon import write
 ROOT=Path(__file__).resolve().parent
-VERSION='1.0.0'
+VERSION='1.1.0'
 def build(output):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='macaque-trail-') as tmp:
@@ -30,7 +30,7 @@ Priority: optional
 Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-pyside6.qtwebenginecore, python3-pyside6.qtwebenginewidgets
 Description: Original Macaque frontier survival expedition
  An optional, offline single-player game with multiple routes, supply trading,
- crew management, save slots and sandbox cheats. No ISO changes required.
+ crew management, arcade hunts, save slots and sandbox cheats. No ISO changes required.
 ''')
         paths=[p for p in root.rglob('*') if p.is_file() and debian not in p.parents]
         (debian/'md5sums').write_text(''.join(hashlib.md5(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(root))+'\n' for p in sorted(paths)))

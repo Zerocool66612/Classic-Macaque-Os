@@ -15,7 +15,7 @@
       {mile:455,name:'Cloudline Camp',terrain:'mountains'},{mile:610,name:'Granite Fork',terrain:'mountains'},
       {mile:775,name:'Moon Lake',terrain:'forest'},{mile:940,name:'Northstar Valley',terrain:'prairie'}]}
   };
-  // The two supernatural routes are fictional bonus scenarios, revealed by trail rumors.
+  // The supernatural routes are fictional bonus scenarios, revealed by trail rumors.
   ROUTES.hollow={name:'Hollow Lantern Run',distance:780,hidden:true,horror:'zombies',description:'The lanterns are still burning, but the towns are deserted. Undead encounters threaten your crew.',stops:[
       {mile:105,name:'Ashbell Watch',terrain:'forest'},{mile:230,name:'Quiet Mill',terrain:'forest'},
       {mile:375,name:'Black Lantern Camp',terrain:'prairie'},{mile:510,name:'Hollow Ferry',terrain:'forest'},
@@ -24,6 +24,10 @@
       {mile:135,name:'Pinewatch',terrain:'forest'},{mile:265,name:'Moonshadow Ford',terrain:'forest'},
       {mile:410,name:'Wolfpine Shelter',terrain:'mountains'},{mile:560,name:'Frostglass Ridge',terrain:'mountains'},
       {mile:710,name:'Silver Bell Station',terrain:'forest'},{mile:860,name:'Daybreak Valley',terrain:'prairie'}]};
+  ROUTES.sandsea={name:'Whispering Sand Basin',distance:895,hidden:true,horror:'sandmaws',description:'Across a shattered salt desert, colossal armored burrowers hunt by vibration. Watch the shifting dunes.',stops:[
+      {mile:120,name:'Saltglass Well',terrain:'desert'},{mile:270,name:'Broken Compass',terrain:'desert'},
+      {mile:430,name:'Stillstone Camp',terrain:'desert'},{mile:590,name:'Thunder Flats',terrain:'desert'},
+      {mile:740,name:'Iron Mesa',terrain:'mountains'},{mile:895,name:'Quietwater Haven',terrain:'desert'}]};
   const JOBS = {
     scout:{name:'Scout',description:'Better gathering and safer scouting.',cash:180,food:100,parts:3,medicine:3},
     mechanic:{name:'Mechanic',description:'Better repairs and a sturdier wagon.',cash:200,food:90,parts:6,medicine:3},
@@ -34,8 +38,8 @@
   const PACES={cautious:{name:'Cautious',miles:14,wear:1.0,stress:0},steady:{name:'Steady',miles:22,wear:2.0,stress:1},hurried:{name:'Hurried',miles:32,wear:4.5,stress:3}};
   const RATIONS={generous:{name:'Generous',food:1.3,health:2,morale:3},normal:{name:'Normal',food:1,health:0,morale:0},lean:{name:'Lean',food:.65,health:-2,morale:-3}};
   const PEOPLE=['Rowan','Ada','Silas','Mara','Eli','Nora','Emmett','Wren'];
-  const ITEMS={food:{name:'Food',unit:'lb',lot:20,price:12},water:{name:'Water',unit:'gal',lot:15,price:8},medicine:{name:'Medicine',unit:'kits',lot:1,price:16},parts:{name:'Spare parts',unit:'kits',lot:1,price:19}};
-  const CHEATS=['unlimitedSupplies','invincible','noWear','noHazards','doubleMiles'];
+  const ITEMS={food:{name:'Food',unit:'lb',lot:20,price:12},water:{name:'Water',unit:'gal',lot:15,price:8},medicine:{name:'Medicine',unit:'kits',lot:1,price:16},parts:{name:'Spare parts',unit:'kits',lot:1,price:19},ammo:{name:'Ammunition',unit:'rounds',lot:12,price:8}};
+  const CHEATS=['unlimitedSupplies','invincible','noWear','noHazards','doubleMiles','unlimitedAmmo'];
   const EVENTS={
     storm:{title:'Storm over the trail',text:'Thunder rolls across the valley. The ground is turning to mud.',choices:[['Shelter for a day','Another day of supplies, but the crew stays safer.'],['Press onward','Risk wagon damage and exhaustion.']]},
     ford:{title:'A swollen river',text:'Water rushes across the route. A ferry crew offers a safer passage.',choices:[['Pay the ferry ($25)','Use cash to cross with minimal risk.'],['Scout a shallow crossing','Risk some wagon wear; scouts have an advantage.']]},
@@ -48,6 +52,8 @@
   EVENTS.shamblingHorde={title:'A restless horde',text:'A crowd of undead silhouettes shuffles onto the trail. Your crew must get clear before nightfall.',choices:[['Abandon a food crate (12 lb)','Distract the creatures and slip past with less risk.'],['Take the rough escape trail','Protect provisions at the risk of wagon damage.']]};
   EVENTS.howlingPack={title:'Howls beyond the ridge',text:'A pack shadows your wagon from the dark pines. The moon is unusually bright.',choices:[['Light a decoy campfire','Use one spare part to build a safe shelter and wait.'],['Move through the night','Keep moving while the pack follows.']]};
   EVENTS.moonlitAttack={title:'The silver moon rises',text:'A werewolf blocks a narrow ravine, while distant silhouettes circle the wagon.',choices:[['Trade supplies for passage (8 food, 4 water)','Leave a diversion and guide the crew to safety.'],['Take the ridge trail','A difficult climb under the moon.']]};
+  EVENTS.tremblingSands={title:'The ground is alive',text:'Rippled sand surrounds the wagon. A giant armored Sandmaw surfaces beside a wheel.',choices:[['Leave a rattling spare part','Spend one spare part on a moving decoy.'],['Escape to bare rock','Risk injuries and wagon damage.']]};
+  EVENTS.burrowAmbush={title:'Beneath the salt crust',text:'A group of enormous burrowers is closing in. Their ridged crowns briefly appear above the sand.',choices:[['Abandon a food crate (12 lb)','Lure the creatures away while the wagon escapes.'],['Race across the basin','Save supplies, but risk a rough escape.']]};
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const round=x=>Math.round(x*10)/10;
   const count=s=>s.crew.filter(p=>p.health>0).length;
@@ -92,7 +98,7 @@
   function newGame(opts={}){
     const selected=JOBS[opts.job]?opts.job:'scout',difficulty=DIFFICULTIES[opts.difficulty]?opts.difficulty:'standard',r=ROUTES[opts.route]?opts.route:'silverpine';
     const crewSize=clamp(Math.floor(Number(opts.crew)||4),2,6),j=JOBS[selected],d=DIFFICULTIES[difficulty],name=String(opts.name||'Pathfinder').trim().slice(0,36)||'Pathfinder';
-    const s={version:1,id:String(Date.now())+'-'+Math.floor(Math.random()*100000),name,route:r,job:selected,difficulty,month:clamp(Math.floor(Number(opts.month)||4),3,9),day:1,mile:0,pace:'steady',ration:'normal',wagon:selected==='mechanic'?100:92,morale:86,cash:Math.round(j.cash/d.cost),food:j.food+crewSize*15,water:80+crewSize*10,medicine:j.medicine,parts:j.parts,weather:'Clear',crew:[{name,health:100-d.health,condition:'Well'},...PEOPLE.filter(p=>p!==name).slice(0,crewSize-1).map(n=>({name:n,health:100-d.health,condition:'Well'}))],rng:(Number(opts.seed)>>>0)||((Math.random()*4294967295)>>>0)||1,cheats:Object.fromEntries(CHEATS.map(k=>[k,false])),cheated:false,pending:null,result:null,stops:[],log:[],gatherDay:0,events:0,tradeCount:0,rumors:[]};
+    const s={version:1,id:String(Date.now())+'-'+Math.floor(Math.random()*100000),name,route:r,job:selected,difficulty,month:clamp(Math.floor(Number(opts.month)||4),3,9),day:1,mile:0,pace:'steady',ration:'normal',wagon:selected==='mechanic'?100:92,morale:86,cash:Math.round(j.cash/d.cost),food:j.food+crewSize*15,water:80+crewSize*10,medicine:j.medicine,parts:j.parts,ammo:selected==='scout'?60:48,weather:'Clear',crew:[{name,health:100-d.health,condition:'Well'},...PEOPLE.filter(p=>p!==name).slice(0,crewSize-1).map(n=>({name:n,health:100-d.health,condition:'Well'}))],rng:(Number(opts.seed)>>>0)||((Math.random()*4294967295)>>>0)||1,cheats:Object.fromEntries(CHEATS.map(k=>[k,false])),cheated:false,pending:null,result:null,stops:[],log:[],gatherDay:0,events:0,tradeCount:0,rumors:[]};
     log(s,'Your crew gathers at the trailhead. Plan your supplies, set a pace and begin.');return s;
   }
   function tick(s,activity){
@@ -132,7 +138,7 @@
       if(s.mile===target.mile){s.stops.push(target.name);log(s,'Arrived at '+target.name+'. A trading post is available.');check(s);break;}
       log(s,'Traveled '+(s.mile-from)+' miles through '+terrain(s)+'.');
       if(!s.cheats.noHazards&&rand(s)<(route(s).horror ? .34 : .18)*DIFFICULTIES[s.difficulty].risk){
-        const special=route(s).horror==='zombies'?['deadCamp','shamblingHorde']:route(s).horror==='werewolves'?['howlingPack','moonlitAttack']:[];
+        const special=route(s).horror==='zombies'?['deadCamp','shamblingHorde']:route(s).horror==='werewolves'?['howlingPack','moonlitAttack']:route(s).horror==='sandmaws'?['tremblingSands','burrowAmbush']:[];
         const keys=special.length&&rand(s)<.72?special:['storm','ford','traveler','shortcut','illness','salvage'];
         s.pending=keys[random(s,0,keys.length-1)];s.events++;break;
       }
@@ -141,7 +147,7 @@
   }
   function rest(s){if(s.result||s.pending)return;tick(s,'rest');log(s,'The crew rested and tended camp.');}
   function discover(s){
-    const hidden=['hollow','moonfang'].find(k=>!s.rumors.includes(k));
+    const hidden=['hollow','moonfang','sandsea'].find(k=>!s.rumors.includes(k));
     if(hidden){s.rumors.push(hidden);log(s,'Discovered a strange route map: '+ROUTES[hidden].name+'. A hidden expedition is now available when you start a new journey.');}
   }
   function gather(s,kind){
@@ -177,13 +183,13 @@
     if(id==='shortcut'&&choice===0){const target=next(s);if(rand(s)<.66&&target){const n=Math.min(target.mile-s.mile,random(s,8,28));s.mile+=n;log(s,'The shortcut saved '+n+' miles.');if(s.mile===target.mile){s.stops.push(target.name);log(s,'Arrived at '+target.name+'.');}}else{wear(s,12);log(s,'The old road was rough and did not save time.');}}
     if(id==='illness'){if(choice===0){if(s.medicine<1){s.pending=id;return false;}spend(s,'medicine',1);heal(s,10);log(s,'Medicine helped the crew recover.');}else rest(s);}
     if(id==='salvage'&&choice===0){if(rand(s)<.8){gain(s,'parts',1);gain(s,'food',12);log(s,'The crate held food and spare parts.');discover(s);}else{hurt(s,6,true);log(s,'A loose board injured a traveler.');}}
-    if(id==='deadCamp'||id==='howlingPack'){
+    if(id==='deadCamp'||id==='howlingPack'||id==='tremblingSands'){
       if(choice===0){if(s.parts<1){s.pending=id;return false;}spend(s,'parts',1);rest(s);morale(s,-3);log(s,'Your reinforced shelter held through the night.');}
       else {wear(s,id==='deadCamp'?15:11);hurt(s,7,true);morale(s,-8);log(s,'The escape left the crew shaken.');}
     }
-    if(id==='shamblingHorde'){
-      if(choice===0){if(s.food<12){s.pending=id;return false;}spend(s,'food',12);morale(s,-3);log(s,'The diversion worked. The crew escaped the horde.');}
-      else{wear(s,18);hurt(s,9,true);morale(s,-10);log(s,'You escaped the undead by the rough trail.');}
+    if(id==='shamblingHorde'||id==='burrowAmbush'){
+      if(choice===0){if(s.food<12){s.pending=id;return false;}spend(s,'food',12);morale(s,-3);log(s,'The diversion worked. The crew escaped the creatures.');}
+      else{wear(s,18);hurt(s,9,true);morale(s,-10);log(s,'You escaped the creatures by the rough trail.');}
     }
     if(id==='moonlitAttack'){
       if(choice===0){if(s.food<8||s.water<4){s.pending=id;return false;}spend(s,'food',8);spend(s,'water',4);morale(s,-4);log(s,'The pack fell behind as your crew crossed the ravine.');}
@@ -195,23 +201,66 @@
   function cheat(s,key,value){
     if(s.result)return false;
     if(CHEATS.includes(key)){s.cheats[key]=Boolean(value);if(value)s.cheated=true;log(s,'Developer option '+key+' '+(value?'enabled':'disabled')+'.');return true;}
-    if(key==='resupply'){s.food=500;s.water=500;s.medicine=25;s.parts=25;s.cash=Math.min(1000000,s.cash+500);}
+    if(key==='resupply'){s.food=500;s.water=500;s.medicine=25;s.parts=25;s.ammo=120;s.cash=Math.min(1000000,s.cash+500);}
     else if(key==='heal'){for(const p of s.crew){p.health=100;p.condition='Well';}s.morale=100;}
     else if(key==='repair'){s.wagon=100;}
     else if(key==='cash'){gain(s,'cash',1000);}
+    else if(key==='ammo'){gain(s,'ammo',120);}
     else if(key==='next'){const target=next(s);if(!target)return false;s.pending=null;s.mile=target.mile;s.stops.push(target.name);}
     else return false;
     s.cheated=true;log(s,'Sandbox command: '+key+'.');check(s);return true;
+  }
+  function migrate(s){
+    // Existing 1.0 saves keep the original campaign data and receive starting ammo.
+    if(s&&s.version===1&&s.cheats&&typeof s.cheats==='object'){
+      if(!Object.hasOwn(s,'ammo'))s.ammo=48;
+      if(!Object.hasOwn(s.cheats,'unlimitedAmmo'))s.cheats.unlimitedAmmo=false;
+    }
+    return s;
+  }
+  function canRange(s,mode){
+    if(!s||s.result||(!s.cheats.unlimitedAmmo&&s.ammo<1))return false;
+    if(mode==='wildlife')return !s.pending;
+    const h=route(s).horror;
+    if(['zombies','werewolves','sandmaws'].includes(mode))return h===mode&&!s.pending;
+    if(mode==='defend-zombies')return h==='zombies'&&['deadCamp','shamblingHorde'].includes(s.pending);
+    if(mode==='defend-werewolves')return h==='werewolves'&&['howlingPack','moonlitAttack'].includes(s.pending);
+    if(mode==='defend-sandmaws')return h==='sandmaws'&&['tremblingSands','burrowAmbush'].includes(s.pending);
+    return false;
+  }
+  function completeRange(s,mode,r){
+    if(!canRange(s,mode)||!r||!['shots','hits','food','cash','breaches'].every(k=>Number.isInteger(r[k])&&r[k]>=0)||r.hits>r.shots||r.shots>120||r.breaches>40)return false;
+    if(!s.cheats.unlimitedAmmo&&r.shots>s.ammo)return false;
+    if(!s.cheats.unlimitedAmmo)spend(s,'ammo',r.shots);
+    const defense=mode.startsWith('defend-'),wild=mode==='wildlife';
+    if(!defense)tick(s,'gather');
+    if(defense)s.pending=null;
+    if(s.result)return true;
+    if(wild){
+      const reward=Math.min(110,r.food,r.hits*24);
+      gain(s,'food',reward);morale(s,reward>0?3:-2);
+      log(s,'Wildlife hunt: '+r.hits+' hits, '+reward+' lb of food returned to the wagon.');
+    }else{
+      const bounty=defense?0:Math.min(150,r.cash,r.hits*24);
+      gain(s,'cash',bounty);
+      const failures=Math.min(5,r.breaches+(r.retreat?2:0));
+      if(failures){
+        wear(s,failures*5);hurt(s,failures*3,true);morale(s,-failures*2);
+        log(s,'Creatures reached the wagon. The crew escaped, but suffered some losses.');
+      }else{morale(s,4);log(s,'The crew held the creatures back safely.');}
+      log(s,(defense?'Wagon defense: ':'Creature hunt: ')+r.hits+' defeated'+(bounty?', $'+bounty+' bounty collected.':'.'));
+    }
+    check(s);return true;
   }
   function score(s){return Math.max(0,Math.round(s.mile*2+avg(s)*5+s.morale*2+s.wagon*2+s.cash*.3-s.day*3));}
   function validate(s){
     if(!s||s.version!==1||!ROUTES[s.route]||!JOBS[s.job]||!DIFFICULTIES[s.difficulty]||!PACES[s.pace]||!RATIONS[s.ration])return false;
     if(!Array.isArray(s.crew)||s.crew.length<2||s.crew.length>6||!s.crew.every(p=>p&&typeof p.name==='string'&&p.name.length<=36&&Number.isFinite(p.health)&&p.health>=0&&p.health<=100))return false;
     if(typeof s.name!=='string'||s.name.length>36||typeof s.id!=='string'||!Array.isArray(s.log)||s.log.length>100||!s.log.every(x=>x&&Number.isFinite(x.day)&&typeof x.message==='string'&&x.message.length<500)||!Array.isArray(s.stops)||!s.stops.every(x=>route(s).stops.some(p=>p.name===x)))return false;
-    if(!Array.isArray(s.rumors)||!s.rumors.every(k=>['hollow','moonfang'].includes(k)))return false;
+    if(!Array.isArray(s.rumors)||!s.rumors.every(k=>['hollow','moonfang','sandsea'].includes(k)))return false;
     if(!s.cheats||!CHEATS.every(k=>typeof s.cheats[k]==='boolean')||typeof s.cheated!=='boolean'||s.pending!==null&&!EVENTS[s.pending]||![null,'won','lost'].includes(s.result))return false;
-    return ['day','month','mile','wagon','morale','cash','food','water','medicine','parts','rng','events','tradeCount'].every(k=>typeof s[k]==='number'&&Number.isFinite(s[k])&&s[k]>=0)&&s.day>=1&&s.day<=5000&&s.month>=3&&s.month<=9&&s.mile<=route(s).distance&&s.wagon<=100&&s.morale<=100&&s.rng>0&&s.rng<=4294967295&&s.cash<=1000000&&['food','water','medicine','parts'].every(k=>s[k]<=10000)&&['Clear','Cloudy','Rain','Storm','Snow','Heat'].includes(s.weather);
+    return ['day','month','mile','wagon','morale','cash','food','water','medicine','parts','ammo','rng','events','tradeCount'].every(k=>typeof s[k]==='number'&&Number.isFinite(s[k])&&s[k]>=0)&&s.day>=1&&s.day<=5000&&s.month>=3&&s.month<=9&&s.mile<=route(s).distance&&s.wagon<=100&&s.morale<=100&&s.rng>0&&s.rng<=4294967295&&s.cash<=1000000&&['food','water','medicine','parts','ammo'].every(k=>s[k]<=10000)&&['Clear','Cloudy','Rain','Storm','Snow','Heat'].includes(s.weather);
   }
-  const api={ROUTES,JOBS,DIFFICULTIES,PACES,RATIONS,ITEMS,CHEATS,EVENTS,newGame,advance,rest,gather,repair,treat,trade,resolve,cheat,score,validate,price,count,avg,route,next,stop,terrain,atMarket,dateLabel};
+  const api={ROUTES,JOBS,DIFFICULTIES,PACES,RATIONS,ITEMS,CHEATS,EVENTS,newGame,advance,rest,gather,repair,treat,trade,resolve,cheat,migrate,canRange,completeRange,score,validate,price,count,avg,route,next,stop,terrain,atMarket,dateLabel};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Trail=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
