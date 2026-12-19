@@ -1,5 +1,5 @@
 name: Build Macaque Classic installer ISO
-# Rebuild 0.55.05 with the fixed-height panel regression correction; retain all publication checks.
+# Refresh the verified desktop payload, run regression checks, then publish matching ISO and .deb.
 on:
   workflow_dispatch:
   push:
@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.25'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.26'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1285,6 +1285,20 @@ jobs:
           p=Path("desktop/CHANGELOG.md")
           p.write_text("## 0.55.25 — Collision-free folder icons and Downloads drag-and-drop\n\nRepair overlapping saved icon positions, reserve existing icon cells before placing new files, and accept file drops on writable Finder sidebar shortcuts. Support safe internal moves and cut/paste into ordinary Downloads, including configured Home Downloads links. Keep routine transfers in the background and avoid overwriting files.\n\n"+p.read_text())
           PY
+      - name: Polish browser fullscreen, private sessions and native dialogs (0.55.26)
+        run: |
+          python3 refresh/install_browser_os_polish.py
+          (cd desktop && python3 test_native_decoration_assets.py)
+          python3 - <<'PY05526'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.26 — Browser and desktop polish\n\nMacaque Web uses its existing native window for game and video fullscreen (F11 or Full Screen; Escape restores the interface). Add separate private windows with off-the-record profiles, temporary cookies, no normal history or saved-tab changes, plus address, tab and reload shortcuts. Closing the last browser tab opens a blank page. Match native compositor borders and window buttons to Classic, Light and Dark, including traffic-light preferences. Let Qt size confirmation, file and archive dialogs naturally so headers cannot cover messages. Retain existing file manager, authentication and safe transfer behavior. Apps with self-drawn decorations may still differ.\n\n"+p.read_text())
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_appearance_05519.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_browser_polish.py\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_classic_dialogs.py\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_native_decoration_assets.py'))
+          PY05526
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1367,7 +1381,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.25
+          test "$version" = 0.55.26
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
