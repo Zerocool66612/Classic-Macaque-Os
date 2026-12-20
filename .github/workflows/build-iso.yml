@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.27'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.28'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1308,6 +1308,21 @@ jobs:
           p.write_text("## 0.55.27 — Macaque Trail optional Extras entry\n\nDiscover Macaque Trail under Software Center → Macaque Extras → Games. The original offline standalone expedition game includes multiple fictional routes, sandbox cheats, secret horror scenarios, and saved journeys. Its separate Debian package is available from the linked project release. The game payload is not built into the installer ISO.\n\n"+p.read_text())
           assert not Path('desktop/macaque-trail').exists(), 'The standalone game must remain outside the desktop payload'
           PY05527
+      - name: Center desktop window tabs flush with bottom edge (0.55.28)
+        run: |
+          python3 refresh/install_centered_drawer_tabs.py
+          cp refresh/test_centered_drawer_tabs.py desktop/test_centered_drawer_tabs.py
+          python3 -m py_compile desktop/desktop_tabs.py desktop/test_centered_drawer_tabs.py
+          python3 - <<'PY05528'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.28 — Centered desktop drawer tabs\n\nAnchor the desktop window-tab row flush with the bottom edge and center it independently of Control Strip expansion, collapse, visibility or movement. Expand and contract the row for the current workspace's tab count, fit more tabs with equal adaptive widths, and use scrolling when crowded. The Control Strip stays accessible above the tabs when their rectangles overlap. Keep live windows, tab gestures, and saved drawer state.\n\n"+p.read_text())
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_native_decoration_assets.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_centered_drawer_tabs.py'))
+          PY05528
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1390,7 +1405,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.27
+          test "$version" = 0.55.28
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
