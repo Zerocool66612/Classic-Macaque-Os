@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.29'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.30'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1347,6 +1347,21 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.29 — Larger desktop drawers and Macaque Web spelling\n\nLarge resizable desktop drawers with compact/large/maximum presets, a centered bottom-edge tab row, overflow scrolling, persisted order and dimensions, and folder pinning by drag and drop or the tab menu. Macaque Web now enables Qt WebEngine spelling by default with US English, optional UK English, and persistent browser-wide preferences. Website editors that permit native spell checking use Chromium's red underlines and correction menu. Both binary dictionaries are installed via Debian packages. Extras are unchanged.\n\n"+p.read_text())
           PY05529
+      - name: Repair independent busy cursors and add live previews (0.55.30)
+        run: |
+          python3 refresh/install_cursor_preview.py
+          cp refresh/test_cursor_preview.py desktop/test_cursor_preview.py
+          python3 -m py_compile desktop/mouse_tools.py desktop/desktop.py desktop/browser_app.py desktop/file_transfers.py desktop/test_cursor_preview.py
+          python3 - <<'PY05530'
+          from pathlib import Path
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_drawer_spellcheck_qt.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_cursor_preview.py'))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.30 — Live mouse and busy cursor previews\n\nEnable busy-cursor animation independently of the normal pointer, including Classic Arrow and System Default. Show an animated, hoverable busy-cursor preview in Mouse preferences for Rainbow Beachball, Classic Wristwatch and Retro Hourglass. Apply normal pointer changes to native Macaque windows, and display the selected busy indicator during browser tab loading and file transfer activity. Restore normal cursor behavior when activity ends.\n\n"+p.read_text())
+          PY05530
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1429,7 +1444,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.29
+          test "$version" = 0.55.30
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
