@@ -1,0 +1,57 @@
+name: Build Macaque Speedway optional game
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/file-management-05505]
+    paths:
+      - 'extras/macaque-speedway/**'
+      - '.github/workflows/build-macaque-speedway.yml'
+permissions:
+  contents: write
+concurrency:
+  group: macaque-speedway-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extras/macaque-speedway
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native SDL2 development tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev xvfb xauth pkg-config
+      - name: Build native racer and validate all circuits
+        run: |
+          make
+          make test
+          python3 -m py_compile build-deb.py install_extras_catalog.py
+      - name: Test native X11 window in virtual display
+        run: |
+          xvfb-run -a env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 build/macaque-speedway --smoke-test
+      - name: Build and verify optional Debian installer
+        run: |
+          python3 build-deb.py
+          dpkg-deb -f dist/macaque-speedway_0.1.0_amd64.deb
+          (cd dist && sha256sum -c macaque-speedway_0.1.0_amd64.deb.sha256)
+          dpkg-deb -x dist/macaque-speedway_0.1.0_amd64.deb /tmp/speedway-verify
+          test -x /tmp/speedway-verify/usr/bin/macaque-speedway
+          test -f /tmp/speedway-verify/usr/share/applications/org.macaque.Speedway.desktop
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy /tmp/speedway-verify/usr/bin/macaque-speedway --smoke-test
+      - name: Keep package and native screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macaque-speedway-0.1.0
+          path: |
+            extras/macaque-speedway/dist/*
+            extras/macaque-speedway/tests/*.ppm
+          if-no-files-found: ignore
+      - name: Publish standalone optional game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create macaque-speedway-v0.1.0 --target "$GITHUB_SHA" --title "Macaque Speedway 0.1.0" --notes-file README.md --latest=false dist/macaque-speedway_0.1.0_amd64.deb dist/macaque-speedway_0.1.0_amd64.deb.sha256

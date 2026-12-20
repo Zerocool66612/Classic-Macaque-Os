@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Macaque Speedway
+Comment=Fast cars. Bad decisions. Original retro comedy racing.
+Exec=macaque-speedway
+Icon=org.macaque.Speedway
+Terminal=false
+Categories=Game;SportsGame;
+StartupNotify=false
