@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.32'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.33'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1385,6 +1385,16 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.32 — Macaque Street Brawl in Extras\n\nAdd the verified published Street Brawl 0.10.0 release to the expanded Extras shelf. Detect its actual /usr/games/macaque-street-brawl launcher, expose its official package and checksum release, and keep the game outside the ISO.\n\n"+p.read_text())
           PY05532
+      - name: Enable double-click Debian package installation (0.55.33)
+        run: |
+          python3 refresh/install_deb_open.py
+          python3 desktop/test_deb_installer.py
+          python3 -m py_compile desktop/deb_installer.py desktop/desktop.py desktop/context_actions.py
+          python3 - <<'PY05533'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.33 — Double-click Debian packages\\n\\nOpen local Debian packages directly from Macaque Files and the desktop, show package details and a themed confirmation, then use the native terminal for administrator authentication and APT dependency resolution. Add an Install Package context action and preserve the dedicated Macaque Classic update and rollback flow. Block installs in live and preview sessions.\\n\\n"+p.read_text())
+          PY05533
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1467,7 +1477,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.32
+          test "$version" = 0.55.33
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
