@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.30'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.31'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1362,6 +1362,22 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.30 — Live mouse and busy cursor previews\n\nEnable busy-cursor animation independently of the normal pointer, including Classic Arrow and System Default. Show an animated, hoverable busy-cursor preview in Mouse preferences for Rainbow Beachball, Classic Wristwatch and Retro Hourglass. Apply normal pointer changes to native Macaque windows, and display the selected busy indicator during browser tab loading and file transfer activity. Restore normal cursor behavior when activity ends.\n\n"+p.read_text())
           PY05530
+      - name: Expand Macaque Extras with published optional games (0.55.31)
+        run: |
+          python3 refresh/install_extras_shelf.py
+          cp refresh/test_extras_catalog_data.py refresh/test_extras_shelf.py desktop/
+          python3 -m py_compile desktop/macaque_extras/__init__.py desktop/macaque_extras/catalog_data.py desktop/macaque_extras/shelf.py desktop/test_extras_*.py
+          python3 desktop/test_extras_catalog_data.py
+          python3 - <<'PY05531'
+          from pathlib import Path
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_cursor_preview.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_extras_shelf.py'))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.31 — Expanded Macaque Extras\n\nDiscover the latest published Macaque Trail, Speedway and Outbreak games in a larger Extras shelf with grid and list views, search, category and installed filters, release links, and live installed-state refresh. The fourteen included offline tools still install per user. Standalone games remain separate optional Debian downloads rather than adding their payloads to the ISO.\n\n"+p.read_text())
+          PY05531
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1444,7 +1460,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.30
+          test "$version" = 0.55.31
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'

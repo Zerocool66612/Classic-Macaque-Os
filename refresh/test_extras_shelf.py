@@ -1,0 +1,40 @@
+"""Offscreen smoke test for Games, search, view switch, install and release actions."""
+import os,tempfile
+os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+from pathlib import Path
+from unittest.mock import Mock,patch
+from PySide6.QtWidgets import QApplication,QWidget,QListView,QMessageBox
+from PySide6.QtCore import Qt
+import macaque_extras as extras
+from macaque_extras.catalog_data import GAMES,release_url
+app=QApplication.instance() or QApplication([])
+class Owner(QWidget):
+    def __init__(self):
+        super().__init__();self.launch=Mock();self.error=Mock()
+d=Owner()
+with tempfile.TemporaryDirectory() as tmp:
+    base=Path(tmp)
+    with patch.object(extras,'manifest',side_effect=lambda key:base/(key+'.json')),patch.object(extras,'launcher',side_effect=lambda key:base/key):
+        shelf=extras.Shelf(d);shelf.resize(900,650);shelf.show();app.processEvents()
+        assert shelf.list.count()==17 and shelf.list.viewMode()==QListView.IconMode
+        assert shelf.list.item(0).data(Qt.UserRole)=='trail'
+        shelf.filter.setCurrentText('Games');assert shelf.list.count()==3
+        shelf.search.setText('speedway');assert shelf.list.count()==1 and shelf.key()=='speedway'
+        assert not shelf.open.isEnabled() and shelf.toggle.text()=='Get game…'
+        content=Mock();content.available=True;d.launch.return_value.content=content
+        shelf.toggle.click();content.load.assert_called_once_with(release_url('speedway'))
+        shelf.view.setCurrentText('List');assert shelf.list.viewMode()==QListView.ListMode and shelf.key()=='speedway'
+        # Mimic an external package install; check that the shelf reflects it.
+        launcher=base/'speedway';launcher.write_text('test');launcher.chmod(0o755)
+        shelf.check_installed();assert shelf.open.isEnabled()
+        with patch.object(extras.QProcess,'startDetached',return_value=(True,123)) as start:
+            shelf.open.click();start.assert_called_once_with(str(launcher),[])
+        shelf.search.clear();shelf.filter.setCurrentText('Included tools');assert shelf.list.count()==14
+        with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes):shelf.allbtn.click()
+        assert all(extras.installed(k) for k in extras.APPS if k not in GAMES)
+        assert not (base/'trail.json').exists() and not (base/'outbreak.json').exists()
+        shelf.filter.setCurrentText('Installed');assert shelf.list.count()==15
+        shelf.hide();app.processEvents();assert not shelf.timer.isActive()
+        shelf.close()
+d.close()
+print('PASS: grid and list, three optional games, search, release action, install detection and 14 included tools.')
