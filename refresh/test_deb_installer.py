@@ -25,19 +25,34 @@ with tempfile.TemporaryDirectory() as temp:
     assert command==['/usr/bin/sudo','--','/usr/bin/apt-get','--no-remove','install',str(path)]
     d=Mock()
     with patch.object(installer,'installed_session',return_value=True),patch.object(installer,'confirm',return_value=False) as confirm,patch.object(installer,'start_terminal') as start:
-        installer.open_package(d,path);confirm.assert_called_once();start.assert_not_called()
-        installer.open_package(d,bad);d.error.assert_called_once();start.assert_not_called()
+        installer.begin_install(d,path);confirm.assert_called_once();start.assert_not_called()
+        installer.begin_install(d,bad);d.error.assert_called_once();start.assert_not_called()
         d.error.reset_mock()
         confirm.return_value=True
-        installer.open_package(d,path);start.assert_called_once_with(d,info)
+        installer.begin_install(d,path);start.assert_called_once_with(d,info)
         start.reset_mock()
-        installer.open_package(d,desktop_update)
+        installer.begin_install(d,desktop_update)
         d.launch.assert_called_once_with('Software Update')
         panel=d.launch.return_value.content
         panel.run.assert_called_once_with({'action':'inspect','path':str(desktop_update)},panel.offer_install)
         start.assert_not_called()
     with patch.object(installer,'installed_session',return_value=False),patch.object(installer,'confirm') as confirm:
-        installer.open_package(d,path);confirm.assert_not_called();d.error.assert_called_once()
+        installer.begin_install(d,path);confirm.assert_not_called();d.error.assert_called_once()
+    import sys
+    from types import SimpleNamespace
+    preview=Mock()
+    with patch.object(installer,'installed_session',return_value=True),patch.dict(sys.modules,{'deb_drag_ui':SimpleNamespace(show_installer=preview)}),patch.object(installer,'begin_install') as begin:
+        installer.open_package(d,path)
+        preview.assert_called_once_with(d,info);begin.assert_not_called()
+    folder=root/'Applications';folder.mkdir()
+    d.disk.root=root;d.disk.writable_folder.return_value=folder
+    app_path=root/'example.desktop'
+    # Only desktop entries owned by the package get a shortcut; never overwrite.
+    with patch.dict(sys.modules,{'linux_apps':SimpleNamespace(SUFFIX='.macaque-launcher',entries=lambda:{'test.desktop':{'name':'Test App','path':'/usr/share/applications/test.desktop'},'other.desktop':{'name':'Other','path':'/usr/share/applications/other.desktop'}})}),patch.object(installer.subprocess,'run',return_value=SimpleNamespace(stdout='/usr/share/applications/test.desktop\n')):
+        assert installer.register_shortcuts(d,info)==1
+        assert installer.register_shortcuts(d,info)==1
+        assert len(list(folder.iterdir()))==1
+        assert 'test.desktop' in (folder/'Test App.macaque-launcher').read_text()
     # Execute the actual Desktop.open_document method in isolation, no Qt or host install.
     tree=ast.parse(Path(__file__).with_name('desktop.py').read_text())
     cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='Desktop')

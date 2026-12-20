@@ -1,5 +1,6 @@
 """Open local Debian packages explicitly, without treating them as documents."""
 import os
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -56,14 +57,15 @@ def start_terminal(desktop, info):
         panel = window.content
         if getattr(panel, '_deb_install', False) and getattr(panel, 'process', None) is not None and panel.process.poll() is None:
             desktop.activate_window(window)
-            return window
+            raise ValueError('An installation is already running. Finish it before installing another package.')
     panel = Terminal(desktop, command=install_command(info['path']))
     panel._deb_install = True
     window = desktop.window('Install Package · '+info['package'], panel, (840, 520))
     panel.view.setFocus()
     return window
 
-def open_package(desktop, path):
+def begin_install(desktop, path):
+    # Reinspect on drop: the source might have changed since the window opened.
     try:
         info = inspect_package(path)
         if not installed_session():
@@ -77,3 +79,48 @@ def open_package(desktop, path):
             return start_terminal(desktop, info)
     except (OSError, ValueError) as exc:
         desktop.error(exc)
+
+
+def open_package(desktop, path):
+    try:
+        info = inspect_package(path)
+        if not installed_session():
+            raise ValueError('Package installation requires an installed Macaque system, not the live USB or standalone preview.')
+        from deb_drag_ui import show_installer
+        return show_installer(desktop, info)
+    except (OSError, ValueError) as exc:
+        desktop.error(exc)
+
+def installed_package(info):
+    result = subprocess.run(['/usr/bin/dpkg-query','-W','-f=${Status}\n${Version}\n',info['package']],
+                            capture_output=True,text=True,timeout=15)
+    return result.returncode == 0 and result.stdout.splitlines() == ['install ok installed',info['version']]
+
+def register_shortcuts(desktop, info):
+    """Create user launchers only for desktop entries actually owned by this package."""
+    from linux_apps import entries, SUFFIX
+    folder = desktop.disk.root/'Applications'
+    if desktop.disk.writable_folder(folder) != folder:
+        raise ValueError('Applications has been redirected.')
+    result = subprocess.run(['/usr/bin/dpkg-query','-L',info['package']],check=True,capture_output=True,text=True,timeout=15)
+    owned = {Path(line).resolve() for line in result.stdout.splitlines()
+             if line.startswith('/usr/share/applications/') and line.endswith('.desktop')}
+    count = 0
+    for key,item in entries().items():
+        if Path(item['path']).resolve() not in owned:
+            continue
+        name = ''.join(c for c in item['name'] if c not in '/\\' and ord(c)>=32).strip('. ')[:100] or 'Application'
+        for index in range(100):
+            target=folder/(name+(f' ({index+1})' if index else '')+SUFFIX)
+            try:
+                with target.open('x',encoding='utf-8') as out:json.dump({'id':key},out)
+                count+=1
+                break
+            except FileExistsError:
+                if not target.is_symlink() and target.is_file() and target.stat().st_size <= 4096:
+                    try:
+                        if json.loads(target.read_text()).get('id') == key:
+                            count+=1
+                            break
+                    except (OSError,ValueError,AttributeError):pass
+    return count

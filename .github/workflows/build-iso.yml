@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.33'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.34'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1395,6 +1395,19 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.33 — Double-click Debian packages\\n\\nOpen local Debian packages directly from Macaque Files and the desktop, show package details and a themed confirmation, then use the native terminal for administrator authentication and APT dependency resolution. Add an Install Package context action and preserve the dedicated Macaque Classic update and rollback flow. Block installs in live and preview sessions.\\n\\n"+p.read_text())
           PY05533
+      - name: Install local Debian packages using drag-to-Applications (0.55.34)
+        run: |
+          python3 -m py_compile desktop/deb_drag_ui.py desktop/test_deb_drag_ui.py
+          python3 - <<'PY05534'
+          from pathlib import Path
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_extras_shelf.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_deb_drag_ui.py'))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.34 — Drag-to-Applications Debian installer\n\nDouble-click a Debian package and drag its icon onto Applications, just like an AppImage. Confirm before starting administrator authentication and APT. Verify successful installation before creating shortcuts for installed desktop entries owned by the package. Preserve the desktop updater and avoid copying package archives into Applications.\n\n"+p.read_text())
+          PY05534
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1477,7 +1490,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.33
+          test "$version" = 0.55.34
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
