@@ -55,10 +55,63 @@ inline SoundProfile profile(Cue c){
   case Cue::Switch: return {.09,570,390,.54,3.0,.27,.5,.02,1};
   case Cue::Menu: return {.08,730,820,.04,2.3,.23,.4,.01,3};
   case Cue::Heartbeat: return {.46,56,40,.18,2.3,.52,.10,.03,5};
+  case Cue::ZombieShuffle: return {.29,75,37,.93,1.9,.41,.20,.04,1};
+  case Cue::BodyFall: return {.36,62,28,.85,2.6,.65,.12,.09};
   default:return {0,1,1,0,1,0,.1,0};
  }
 }
+// Breath-driven, pitch-bending vocal synthesis with moving resonances.
+// All voice clips are generated locally; no recorded human performances.
+struct Formant {
+ double y1=0,y2=0;
+ double process(double in,double hz,double bandwidth){
+  double r=std::exp(-PI*bandwidth/AudioRate);
+  double out=(1-r)*in+2*r*std::cos(2*PI*hz/AudioRate)*y1-r*r*y2;
+  y2=y1;y1=out;return out;
+ }
+};
+struct ZombieVoice {double length,pitch,end,f1,f2,f3,breath,rough,attack,gain;};
+inline ZombieVoice zombieVoiceProfile(Cue c){
+ switch(c){
+  case Cue::ZombieMoanLow:return {1.65,86,47,410,950,2180,.43,.23,.18,.73};
+  case Cue::ZombieMoanRagged:return {1.38,112,67,620,1110,2510,.58,.44,.10,.76};
+  case Cue::ZombieAlert:return {.84,122,83,710,1360,2680,.40,.36,.055,.94};
+  case Cue::ZombieAttack:return {.58,146,72,780,1240,2830,.55,.48,.025,1.0};
+  case Cue::ZombiePain:return {.41,152,91,540,1620,2940,.39,.30,.009,.85};
+  case Cue::ZombieDeath:return {1.28,101,35,490,920,2350,.67,.42,.04,.86};
+  case Cue::RunnerBreath:return {.92,128,95,580,1430,2800,.76,.25,.065,.66};
+  case Cue::RunnerAttack:return {.45,184,104,940,1750,3070,.52,.40,.018,1.0};
+  case Cue::RunnerPain:return {.36,203,136,710,1800,3180,.52,.34,.01,.87};
+  case Cue::RunnerDeath:return {.94,168,49,620,1180,2720,.63,.39,.025,.83};
+  default:return {0,1,1,1,1,1,0,0,0,0};
+ }
+}
+inline std::vector<float> synthZombie(Cue c){
+ auto p=zombieVoiceProfile(c);if(p.length<=0)return {};
+ std::vector<float> result(size_t(p.length*AudioRate));uint32_t rng=0x13d96fa5u+unsigned(c)*73429u;
+ double phase=0,noise=0,drift=0;Formant a,b,d;
+ for(size_t i=0;i<result.size();i++){
+  double t=double(i)/AudioRate,u=t/p.length;rng=rng*1664525u+1013904223u;
+  double raw=double(rng>>8)/8388608.-1;noise+=(raw-noise)*.15;drift+=(raw-drift)*.012;
+  double f=std::max(20.,(p.pitch+(p.end-p.pitch)*u)*(1+p.rough*.34*std::sin(2*PI*t*13)+p.rough*.22*std::sin(2*PI*t*5.1)+drift*.2));
+  phase+=f/AudioRate;phase-=std::floor(phase);
+  // Glottal pulse plus breath and a slower irregular subharmonic.
+  double glottal=phase<.34?2*std::sin(PI*phase/.34)-.55:-.55*std::exp(-(phase-.34)*5);
+  double rasp=glottal*(.73+.27*std::sin(2*PI*t*f*.48))+noise*.55;
+  double excitation=rasp*(1-p.breath)+raw*p.breath*.58;
+  double vowel=.9+.13*std::sin(2*PI*(u+.17))+.10*std::sin(2*PI*t*2.3);
+  double v1=a.process(excitation,p.f1*vowel,135),v2=b.process(excitation,p.f2*(1.07-.12*u),210),v3=d.process(excitation,p.f3*(.94+.09*u),320);
+  double env=std::min(1.,t/p.attack)*std::pow(std::max(0.,1-u),c==Cue::ZombieDeath||c==Cue::RunnerDeath?1.6:1.15);
+  double pulses=.68+.32*std::sin(PI*std::min(1.,u)*2.8+.7)*std::sin(PI*std::min(1.,u)*2.8+.7);
+  if(c==Cue::RunnerBreath)pulses=.15+.85*std::pow(std::sin(PI*u*2.05),2);
+  if(c==Cue::ZombieMoanRagged)pulses*=.72+.28*std::sin(t*42)*std::sin(t*42);
+  double mixed=std::tanh((v1*.78+v2*.48+v3*.22+noise*.40+glottal*.11)*1.6)*env*pulses*p.gain;
+  const int delay=1620;if(i>=size_t(delay))mixed+=result[i-delay]*.10;result[i]=float(clamp(mixed,-1.,1.));
+ }
+ return result;
+}
 inline std::vector<float> synth(Cue cue){
+ auto voice=synthZombie(cue);if(!voice.empty())return voice;
  const auto p=profile(cue);int size=int(p.length*AudioRate);std::vector<float> result(size);
  uint32_t rng=0x952f86c9u+unsigned(cue)*2654435761u;double filtered=0,phase=0,slow=0;
  for(int i=0;i<size;i++){
@@ -87,13 +140,13 @@ struct SoundBank {
  SoundBank(){for(int i=1;i<int(Cue::Count);i++)samples[i]=synth(Cue(i));}
 };
 struct Mixer {
- struct Voice {const std::vector<float>* sample;size_t pos=0;double left=0,right=0;};
+ struct Voice {const std::vector<float>* sample;double pos=0,left=0,right=0,rate=1,filter=1,filtered=0;};
  SoundBank bank;std::vector<Voice> voices;double time=0,ambientGain=0;
  void play(SoundEvent event){
   int i=int(event.cue);if(i<=0||i>=int(Cue::Count))return;const auto&sample=bank.samples[i];if(sample.empty())return;
   if(voices.size()>=40)voices.erase(voices.begin());
   double pan=clamp(event.pan,-1,1),gain=clamp(event.gain,0,1.4);
-  voices.push_back({&sample,0,gain*std::sqrt((1-pan)*.5),gain*std::sqrt((1+pan)*.5)});
+  voices.push_back({&sample,0,gain*std::sqrt((1-pan)*.5),gain*std::sqrt((1+pan)*.5),clamp(event.pitch,.75,1.25),event.muffled?.12:1.,0});
  }
  std::vector<int16_t> mix(int frames,bool active,int theme){
   std::vector<int16_t> pcm(size_t(frames)*2);
@@ -102,7 +155,7 @@ struct Mixer {
    double hz=theme==6?51:theme==7?40:theme==8?33:theme==5?43:46;
    double bed=(std::sin(2*PI*hz*time)*.012+std::sin(2*PI*(hz*1.97)*time)*.009*(.65+.35*std::sin(time*.8))+std::sin(2*PI*(hz*.51)*time)*.008)*ambientGain;
    if(theme==8)bed+=std::sin(2*PI*96*time+4*std::sin(time*1.9))*.006*ambientGain;
-   double left=bed,right=bed;for(auto&v:voices)if(v.pos<v.sample->size()){double sample=(*v.sample)[v.pos++];left+=sample*v.left;right+=sample*v.right;}
+   double left=bed,right=bed;for(auto&v:voices)if(v.pos<v.sample->size()){size_t j=size_t(v.pos);double frac=v.pos-j;double sample=(*v.sample)[j]*(1-frac)+(*v.sample)[std::min(j+1,v.sample->size()-1)]*frac;v.pos+=v.rate;v.filtered+=(sample-v.filtered)*v.filter;left+=v.filtered*v.left;right+=v.filtered*v.right;}
    // Smooth saturation lets gunfire and nearby creatures overlap without clipping.
    pcm[size_t(i)*2]=int16_t(std::tanh(left*.9)*28000);
    pcm[size_t(i)*2+1]=int16_t(std::tanh(right*.9)*28000);

@@ -62,7 +62,7 @@ struct App {
   }
   auto rows=menu();for(size_t i=0;i<rows.size();i++){int y=154+int(i)*27;bool active=int(i)==selected;canvas.rect(48,y,318,24,active?rgb(59,87,75):rgb(29,45,44));canvas.frame(48,y,318,24,active?amber:rgb(55,77,72));text(canvas,57,y+8,active?">":" ",1,amber);text(canvas,73,y+8,rows[i],1,(screen==Screen::Title&&i==1&&!hasSave)?muted:cream);}
   text(canvas,50,322,"ARROWS / ENTER OR CLICK",1,muted);
-  text(canvas,386,322,sound.mute?"M / MUTED":"M / SOUND ON",1,muted);text(canvas,538,322,"V0.3.0",1,muted);
+  text(canvas,386,322,sound.mute?"M / MUTED":"M / SOUND ON",1,muted);text(canvas,538,322,"V0.3.1",1,muted);
  }
  void frame(double dt){
   input.read(renderer);if(SDL_HasEvent(SDL_QUIT))run=false;SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
@@ -133,15 +133,30 @@ int selfTest(){
  g.equip(8);g.shot=0;g.world.entities={{Kind::Brute,10.5,6.5,18},{Kind::Runner,10.5,7.5,3}};g.sounds.clear();require(g.shoot()&&g.world.entities[0].hp==6&&!g.world.entities[1].alive&&heard(Cue::Explosion),"rocket direct and splash damage");
  g.newGame(1);g.world.entities.clear();for(int i=0;i<4;i++){g.world.entities={{extraKind[i],g.x,g.y}};g.tick(.01);require(owns(g.stats,i+5)&&g.stats.weapon==i+5,"new weapon pickup");int before=g.stats.extraAmmo[i];g.world.entities={{extraAmmoKind[i],g.x,g.y}};g.tick(.01);require(g.stats.extraAmmo[i]==before+extraSupply[i],"new ammo pickup");}
  g.sounds.clear();g.world.room(1,1,MW-2,MH-2);g.move(1,0,.4,false);require(heard(Cue::Step),"movement produces footstep");g.sounds.clear();g.hurt(80);g.tick(.05);require(heard(Cue::Heartbeat),"low health heartbeat");
+ // Lifecycle cues: hear an idle zombie behind a wall, then alert, shuffle,
+ // attack, pain, death and body impact. Dead creatures never vocalize again.
+ g.newGame(1,true,0);g.world.entities.clear();g.world.room(1,1,MW-2,MH-2);g.x=6.5;g.y=6.5;g.a=0;
+ g.world.tiles[6][8]='#';g.world.entities={{Kind::Walker,10.5,6.5,3}};g.world.entities[0].vocalAt=0;g.sounds.clear();g.tick(.02);
+ require(heard(Cue::ZombieMoanLow)&&!g.world.entities[0].alert,"idle zombie audible without visual detection");
+ auto moan=std::find_if(g.sounds.begin(),g.sounds.end(),[](auto&e){return e.cue==Cue::ZombieMoanLow;});require(moan!=g.sounds.end()&&moan->muffled&&moan->gain<.6,"occluded moan is muffled and distance attenuated");
+ g.sounds.clear();g.tick(.02);require(!heard(Cue::ZombieMoanLow),"idle vocal cooldown");
+ g.world.tiles[6][8]='.';g.sounds.clear();g.tick(.05);require(heard(Cue::ZombieAlert)&&heard(Cue::ZombieShuffle),"alert and moving zombie shuffle");
+ g.world.entities[0].x=g.x+.65;g.sounds.clear();g.tick(.02);require(heard(Cue::ZombieAttack),"zombie attack snarl");
+ g.equip(1);g.shot=0;g.sounds.clear();require(g.shoot()&&heard(Cue::ZombiePain),"zombie hit vocal");
+ g.shot=0;g.equip(5);g.sounds.clear();require(g.shoot()&&heard(Cue::ZombieDeath)&&heard(Cue::BodyFall)&&!g.world.entities[0].alive,"zombie death and body impact");g.sounds.clear();for(int i=0;i<200;i++)g.tick(.04);require(!heard(Cue::ZombieMoanLow)&&!heard(Cue::ZombieMoanRagged)&&!heard(Cue::ZombieAttack),"dead zombies remain silent");
+ g.world.entities={{Kind::Runner,g.x+.70,g.y,3}};g.sounds.clear();g.tick(.02);require(heard(Cue::RunnerGrowl)&&heard(Cue::RunnerAttack),"runner uses separate attack voice");
+ g.equip(1);g.shot=0;g.sounds.clear();require(g.shoot()&&heard(Cue::RunnerPain),"runner pain voice");g.equip(5);g.shot=0;g.sounds.clear();require(g.shoot()&&heard(Cue::RunnerDeath)&&heard(Cue::BodyFall),"runner death voice");
  Mixer mixer;for(int i=1;i<int(Cue::Count);i++){const auto&v=mixer.bank.samples[i];require(!v.empty()&&std::any_of(v.begin(),v.end(),[](float n){return std::abs(n)>.01;}),"each cue has audible generated sample");}
- mixer.play({Cue::MagnumShot,-1,1});mixer.play({Cue::Step,-1,1});auto pcm=mixer.mix(512,false,0);int energyL=0,energyR=0;for(size_t i=0;i<pcm.size();i+=2){energyL+=std::abs(int(pcm[i]));energyR+=std::abs(int(pcm[i+1]));}require(energyL>0&&energyR==0&&mixer.voices.size()==2,"overlapping stereo voices and pan");mixer.voices.clear();pcm=mixer.mix(1024,true,6);require(std::any_of(pcm.begin(),pcm.end(),[](int16_t v){return v!=0;}),"ambient bed");
+ mixer.play({Cue::MagnumShot,-1,1});mixer.play({Cue::Step,-1,1});auto pcm=mixer.mix(512,false,0);int energyL=0,energyR=0;for(size_t i=0;i<pcm.size();i+=2){energyL+=std::abs(int(pcm[i]));energyR+=std::abs(int(pcm[i+1]));}require(energyL>0&&energyR==0&&mixer.voices.size()==2,"overlapping stereo voices and pan");
+ mixer.voices.clear();mixer.play({Cue::ZombieMoanRagged,1,.65,true,.9});pcm=mixer.mix(2048,false,0);energyL=energyR=0;for(size_t i=0;i<pcm.size();i+=2){energyL+=std::abs(int(pcm[i]));energyR+=std::abs(int(pcm[i+1]));}require(energyR>0&&energyL==0&&mixer.voices.size()==1&&mixer.voices[0].filter<1,"muffled, pitch-varied directional zombie playback");
+mixer.voices.clear();pcm=mixer.mix(1024,true,6);require(std::any_of(pcm.begin(),pcm.end(),[](int16_t v){return v!=0;}),"ambient bed");
  g.newGame(1);g.hurt(100);require(g.dead,"death");g.newGame(1);g.god=true;g.hurt(500);require(g.stats.health==100,"god mode");
  auto path=std::filesystem::temp_directory_path()/"macaque-outbreak-test"/"checkpoint";Checkpoint cp{21,2,Stats{}};cp.stats.plasma=true;cp.stats.extraOwned=15;cp.stats.weapon=8;cp.stats.extraAmmo[3]=27;require(writeCheckpoint(path,cp),"write checkpoint");Checkpoint loaded;require(readCheckpoint(path,loaded)&&loaded.level==21&&loaded.difficulty==2&&loaded.stats.plasma&&loaded.stats.weapon==8&&loaded.stats.extraOwned==15&&loaded.stats.extraAmmo[3]==27,"read checkpoint");{std::ofstream f(path);f<<"OUTBREAK1 2 1 100 8 50 4 12 2 10 1 1\n";}require(readCheckpoint(path,loaded)&&loaded.level==2&&loaded.stats.scatter&&!loaded.stats.plasma,"legacy checkpoint");{std::ofstream f(path);f<<"OUTBREAK2 15 1 80 8 50 4 12 4 10 1 1 24 48 12 24 1 1\n";}require(readCheckpoint(path,loaded)&&loaded.level==15&&loaded.stats.weapon==4&&loaded.stats.extraOwned==0,"0.2.0 checkpoint migration");{std::ofstream f(path);f<<"corrupt";}require(!readCheckpoint(path,loaded),"corrupt checkpoint rejected");std::error_code ec;std::filesystem::remove_all(path.parent_path(),ec);
- std::cout<<"PASS: all 20 campaign and 2 hidden maps, reachable pickups and exits, doors, shooting, reload, progression, boss and fuse gates, secret transitions, eight weapons, splash/chain damage, audio cues, stereo mixing, health, cheats and all three checkpoint versions.\n";return 0;
+ std::cout<<"PASS: all 20 campaign and 2 hidden maps, reachable pickups and exits, doors, shooting, reload, progression, boss and fuse gates, secret transitions, eight weapons, splash/chain damage, audio cues, zombie lifecycle and occlusion, stereo mixing, health, cheats and all three checkpoint versions.\n";return 0;
 }
 int main(int argc,char**argv){
  bool smoke=false,windowed=false;std::string preview;
- for(int i=1;i<argc;i++){std::string a=argv[i];if(a=="--self-test")return selfTest();if(a=="--windowed")windowed=true;if(a=="--smoke-test"){smoke=true;windowed=true;}if(a=="--preview"&&i+1<argc){preview=argv[++i];smoke=true;windowed=true;}if(a=="--help"){std::cout<<"Macaque Outbreak 0.3.0\n--windowed  Start in a window\n--self-test  Test campaign logic\n";return 0;}}
+ for(int i=1;i<argc;i++){std::string a=argv[i];if(a=="--self-test")return selfTest();if(a=="--windowed")windowed=true;if(a=="--smoke-test"){smoke=true;windowed=true;}if(a=="--preview"&&i+1<argc){preview=argv[++i];smoke=true;windowed=true;}if(a=="--help"){std::cout<<"Macaque Outbreak 0.3.1\n--windowed  Start in a window\n--self-test  Test campaign logic\n";return 0;}}
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER)!=0){std::cerr<<SDL_GetError()<<"\n";return 1;}
  SDL_SetHint("SDL_RENDER_SCALE_QUALITY","0");Uint32 flags=SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI;if(!windowed)flags|=SDL_WINDOW_FULLSCREEN_DESKTOP;
  auto*w=SDL_CreateWindow("Macaque Outbreak",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,720,flags);

@@ -21,7 +21,7 @@ enum class Kind { Walker,Runner,Warden,Ammo,Shells,Med,Card,Scatter,Exit,Crawler
 constexpr int CampaignLevels=20,TotalLevels=22;
 inline bool boss(Kind k){return k==Kind::Warden||k==Kind::Brute||k==Kind::Overseer;}
 inline bool enemy(Kind k){return k==Kind::Walker||k==Kind::Runner||k==Kind::Crawler||k==Kind::Spitter||boss(k);}
-struct Entity {Kind kind; double x,y; int hp=1; bool alive=true,alert=false; double cooldown=0,flash=0,phase=0;};
+struct Entity {Kind kind; double x,y; int hp=1; bool alive=true,alert=false; double cooldown=0,flash=0,phase=0,vocalAt=-1,shuffleAt=0;unsigned vocalCount=0;};
 struct World {
  std::array<std::string,MH> tiles{};std::vector<Entity> entities;std::string title,brief;double sx=2.5,sy=2.5,angle=0;int secrets=0,theme=0,powerRequired=0;bool bossRequired=false;
  char get(int x,int y)const{return x<0||y<0||x>=MW||y>=MH?'#':tiles[y][x];}
@@ -178,14 +178,19 @@ inline bool writeCheckpoint(const std::filesystem::path&p,const Checkpoint&c){
  auto tmp=p;tmp+=".tmp";std::ofstream f(tmp,std::ios::trunc);auto s=c.stats;
  f<<"OUTBREAK3 "<<c.level<<' '<<c.difficulty<<' '<<s.health<<' '<<s.clip<<' '<<s.reserve<<' '<<s.shellClip<<' '<<s.shells<<' '<<s.weapon<<' '<<s.kills<<' '<<s.secrets<<' '<<s.scatter<<' '<<s.smgClip<<' '<<s.smgAmmo<<' '<<s.plasmaClip<<' '<<s.plasmaAmmo<<' '<<s.smg<<' '<<s.plasma<<' '<<s.extraOwned;for(int i=0;i<4;i++)f<<' '<<s.extraClip[i]<<' '<<s.extraAmmo[i];f<<'\n';f.close();if(!f){std::filesystem::remove(tmp,ec);return false;}std::filesystem::rename(tmp,p,ec);if(ec){std::error_code cleanup;std::filesystem::remove(tmp,cleanup);return false;}return true;
 }
-enum class Cue {None,Shot,Scatter,Pickup,Door,Hit,Dead,Empty,Reload,Alert,SMGShot,PlasmaShot,MagnumShot,CarbineShot,ArcShot,RocketShot,Explosion,Step,StepMetal,StepWater,RunnerGrowl,CrawlerHiss,SpitterGrowl,BossRoar,EnemyHit,EnemyDeath,EnemyAttack,Spit,Medkit,Keycard,FusePower,Secret,Denied,Lift,Victory,Equip,Ready,Switch,Menu,Heartbeat,Count};
-struct SoundEvent {Cue cue;double pan=0,gain=1;};
-inline Cue enemyVoice(Kind k){return boss(k)?Cue::BossRoar:k==Kind::Runner?Cue::RunnerGrowl:k==Kind::Crawler?Cue::CrawlerHiss:k==Kind::Spitter?Cue::SpitterGrowl:Cue::Alert;}
+enum class Cue {None,Shot,Scatter,Pickup,Door,Hit,Dead,Empty,Reload,Alert,SMGShot,PlasmaShot,MagnumShot,CarbineShot,ArcShot,RocketShot,Explosion,Step,StepMetal,StepWater,RunnerGrowl,CrawlerHiss,SpitterGrowl,BossRoar,EnemyHit,EnemyDeath,EnemyAttack,Spit,Medkit,Keycard,FusePower,Secret,Denied,Lift,Victory,Equip,Ready,Switch,Menu,Heartbeat,ZombieMoanLow,ZombieMoanRagged,ZombieAlert,ZombieAttack,ZombiePain,ZombieDeath,ZombieShuffle,RunnerBreath,RunnerAttack,RunnerPain,RunnerDeath,BodyFall,Count};
+struct SoundEvent {Cue cue;double pan=0,gain=1;bool muffled=false;double pitch=1;};
+inline bool zombie(Kind k){return k==Kind::Walker||k==Kind::Runner;}
+inline Cue enemyVoice(Kind k){return boss(k)?Cue::BossRoar:k==Kind::Runner?Cue::RunnerGrowl:k==Kind::Crawler?Cue::CrawlerHiss:k==Kind::Spitter?Cue::SpitterGrowl:Cue::ZombieAlert;}
 
 struct Game {
- World world;Stats stats;Checkpoint start;int level=0,difficulty=1,fuses=0,shotWeapon=1,blastWeapon=0;double x=3.5,y=4.5,a=0,time=0,bob=0,shot=0,reload=0,damage=0,noticeTime=0,step=0,stepDistance=0,blast=0,impactX=0,impactY=0,heartbeat=0,ambientClock=0;bool card=false,flashlight=true,map=false,dead=false,won=false,god=false,infinite=false,cheated=false,practice=false;std::string notice;std::vector<SoundEvent> sounds;
- void emit(Cue c,double pan=0,double gain=1){if(sounds.size()<48)sounds.push_back({c,pan,gain});}
- void spatial(Cue c,double X,double Y,double gain=1){double d=dist(x,y,X,Y);emit(c,std::sin(wrap(std::atan2(Y-y,X-x)-a)),gain/(1+d*.22));}
+ World world;Stats stats;Checkpoint start;int level=0,difficulty=1,fuses=0,shotWeapon=1,blastWeapon=0;double x=3.5,y=4.5,a=0,time=0,bob=0,shot=0,reload=0,damage=0,noticeTime=0,step=0,stepDistance=0,blast=0,impactX=0,impactY=0,heartbeat=0,ambientClock=0,zombieClock=0,shuffleClock=0;bool card=false,flashlight=true,map=false,dead=false,won=false,god=false,infinite=false,cheated=false,practice=false;std::string notice;std::vector<SoundEvent> sounds;
+ void emit(Cue c,double pan=0,double gain=1,bool muffled=false,double pitch=1){if(sounds.size()<48)sounds.push_back({c,pan,gain,muffled,pitch});}
+ void spatial(Cue c,double X,double Y,double gain=1,bool muffled=false,double pitch=1){double d=dist(x,y,X,Y);emit(c,std::sin(wrap(std::atan2(Y-y,X-x)-a)),gain/(1+d*.22),muffled,pitch);}
+ double voicePitch(const Entity&e)const{return .88+.24*std::fmod(std::abs(e.x*1.713+e.y*.839+e.vocalCount*.317),1.);}
+ void creatureSound(Cue c,const Entity&e,double gain=1,bool muffled=false){spatial(c,e.x,e.y,gain,muffled,zombie(e.kind)?voicePitch(e):1.);}
+ void alertCreature(Entity&e,bool sight){if(e.alert)return;e.alert=true;e.vocalAt=time+2.8;creatureSound(enemyVoice(e.kind),e,sight?1.:.60,!sight);}
+
  void say(std::string t,double seconds=2.5){notice=std::move(t);noticeTime=seconds;}
  void load(Checkpoint cp,bool keepCheats=false){bool g=god,i=infinite,ch=cheated,pr=practice;*this=Game();if(keepCheats){god=g;infinite=i;cheated=ch;}practice=pr;start=cp;level=cp.level;difficulty=cp.difficulty;stats=cp.stats;world=makeWorld(level);x=world.sx;y=world.sy;a=world.angle;say(world.brief,5);}
  void newGame(int diff,bool training=false,int sector=0){practice=training;Checkpoint cp;cp.difficulty=diff;cp.level=training?sector:0;load(cp);practice=training;if(training){unlockAll(stats);stats.shells=50;stats.reserve=200;infinite=true;god=true;start.stats=stats;}}
@@ -211,8 +216,8 @@ struct Game {
   int power=powers[stats.weapon-1];shot=fireDelay(stats.weapon);shotWeapon=stats.weapon;emit(gunCues[stats.weapon-1]);
   Entity*hit=nullptr;double best=100;
   for(auto&e:world.entities){if(!e.alive||!enemy(e.kind))continue;double d=dist(x,y,e.x,e.y),ang=std::abs(wrap(std::atan2(e.y-y,e.x-x)-a));double tolerance=std::atan2(boss(e.kind)?.45:.24,d)+(stats.weapon==2?.08:0);
-   if(d<best&&d<(stats.weapon==2?8:15)&&ang<tolerance&&visible(world,x,y,e.x,e.y)){hit=&e;best=d;}if(d<9&&!e.alert){e.alert=true;spatial(enemyVoice(e.kind),e.x,e.y,.7);}}
-  auto strike=[&](Entity&e,int damage){e.hp-=damage;e.flash=.16;if(e.hp<=0){e.alive=false;stats.kills++;spatial(Cue::EnemyDeath,e.x,e.y);say("THREAT NEUTRALIZED",.8);}else spatial(Cue::EnemyHit,e.x,e.y,.75);};
+   if(d<best&&d<(stats.weapon==2?8:15)&&ang<tolerance&&visible(world,x,y,e.x,e.y)){hit=&e;best=d;}if(d<9&&!e.alert)alertCreature(e,visible(world,x,y,e.x,e.y));}
+  auto strike=[&](Entity&e,int damage){e.hp-=damage;e.flash=.16;if(e.hp<=0){e.alive=false;stats.kills++;creatureSound(e.kind==Kind::Walker?Cue::ZombieDeath:e.kind==Kind::Runner?Cue::RunnerDeath:Cue::EnemyDeath,e);if(zombie(e.kind))creatureSound(Cue::BodyFall,e,.7);say("THREAT NEUTRALIZED",.8);}else{creatureSound(e.kind==Kind::Walker?Cue::ZombiePain:e.kind==Kind::Runner?Cue::RunnerPain:Cue::EnemyHit,e,.85);e.vocalAt=time+1.7;}};
   if(stats.weapon==8){
    auto ray=cast(world,x,y,std::cos(a),std::sin(a));double range=std::min(15.,std::max(.05,ray.d-.15));double X=hit?hit->x:x+std::cos(a)*range,Y=hit?hit->y:y+std::sin(a)*range;
    for(auto&e:world.entities)if(e.alive&&enemy(e.kind)&&dist(X,Y,e.x,e.y)<1.8&&visible(world,X,Y,e.x,e.y))strike(e,&e==hit?power:6);
@@ -262,22 +267,39 @@ struct Game {
  }
  void tick(double dt){
   if(dead||won)return;
-  dt=clamp(dt,0,.06);time+=dt;shot=std::max(0.,shot-dt);damage=std::max(0.,damage-dt);noticeTime=std::max(0.,noticeTime-dt);blast=std::max(0.,blast-dt);heartbeat-=dt;ambientClock-=dt;
+  dt=clamp(dt,0,.06);time+=dt;shot=std::max(0.,shot-dt);damage=std::max(0.,damage-dt);noticeTime=std::max(0.,noticeTime-dt);blast=std::max(0.,blast-dt);heartbeat-=dt;ambientClock-=dt;zombieClock-=dt;shuffleClock-=dt;
   if(stats.health<30&&heartbeat<=0&&!god){emit(Cue::Heartbeat,0,.65);heartbeat=.85;}
   if(reload>0){reload-=dt;if(reload<=0){int n=infinite?capacity()-clip():std::min(capacity()-clip(),reserve());clip()+=n;if(!infinite)reserve()-=n;reload=0;emit(Cue::Ready);}}
   for(auto&e:world.entities)if(e.alive){double d=dist(x,y,e.x,e.y);
    if(!enemy(e.kind)){if(d<.48&&e.kind!=Kind::Exit&&e.kind!=Kind::SecretExit)pickup(e);continue;}
    e.phase+=dt;e.flash=std::max(0.,e.flash-dt);e.cooldown=std::max(0.,e.cooldown-dt);
-   bool sight=d<9&&visible(world,e.x,e.y,x,y);if(sight&&!e.alert){e.alert=true;spatial(enemyVoice(e.kind),e.x,e.y);}
-   if(sight&&ambientClock<=0){spatial(enemyVoice(e.kind),e.x,e.y,.45);ambientClock=3.5;}
+   bool sight=d<9&&visible(world,e.x,e.y,x,y);
+   if(sight&&!e.alert)alertCreature(e,true);
+   if(zombie(e.kind)){
+    // Every zombie has a staggered vocal schedule. Distant and obstructed
+    // zombies remain audible without revealing their position on the map.
+    if(e.vocalAt<0)e.vocalAt=time+.35+std::fmod(e.x*1.37+e.y*.89,3.1);
+    if(time>=e.vocalAt&&d<12&&zombieClock<=0){
+     Cue voice=e.kind==Kind::Runner?(e.alert?Cue::RunnerGrowl:Cue::RunnerBreath):
+      (e.vocalCount%2?Cue::ZombieMoanRagged:Cue::ZombieMoanLow);
+     creatureSound(voice,e,sight?.75:.58,!sight);
+     ++e.vocalCount;e.vocalAt=time+4.5+std::fmod(e.x*.51+e.y*.71+e.vocalCount*1.31,4.);
+     zombieClock=1.1;
+    }
+   }else if(sight&&ambientClock<=0){spatial(enemyVoice(e.kind),e.x,e.y,.45);ambientClock=3.5;}
+
    if(e.alert&&sight&&d>(e.kind==Kind::Spitter?3.2:.70)){
     double sp=(e.kind==Kind::Runner?1.45:e.kind==Kind::Crawler?1.85:e.kind==Kind::Spitter?.8:e.kind==Kind::Brute?.69:e.kind==Kind::Overseer?1.13:e.kind==Kind::Warden?1.05:.82)*(difficulty==0?.75:difficulty==2?1.25:1);double dx=(x-e.x)/d*sp*dt,dy=(y-e.y)/d*sp*dt;
     auto clear=[&](double X,double Y){if(!freeAt(world,X,Y,.19)||dist(X,Y,x,y)<.48)return false;for(const auto&o:world.entities)if(&o!=&e&&o.alive&&enemy(o.kind)&&dist(o.x,o.y,X,Y)<.42)return false;return true;};
+    double ox=e.x,oy=e.y;
     if(clear(e.x+dx,e.y))e.x+=dx;
     if(clear(e.x,e.y+dy))e.y+=dy;
+    if(zombie(e.kind)&&d<6&&time>=e.shuffleAt&&shuffleClock<=0&&dist(ox,oy,e.x,e.y)>.001){
+     creatureSound(Cue::ZombieShuffle,e,e.kind==Kind::Runner?.5:.66);e.shuffleAt=time+(e.kind==Kind::Runner?.32:.78);shuffleClock=.16;
+    }
    }
    if(sight&&e.kind==Kind::Spitter&&d<5.5&&d>=.8&&e.cooldown<=0){e.cooldown=2.1;e.flash=.25;spatial(Cue::Spit,e.x,e.y);hurt(difficulty==0?4:difficulty==2?12:8);}
-   if(sight&&d<.80&&e.cooldown<=0){e.cooldown=1.05;spatial(Cue::EnemyAttack,e.x,e.y);int n=e.kind==Kind::Overseer?25:e.kind==Kind::Brute?20:e.kind==Kind::Warden?18:e.kind==Kind::Runner?12:e.kind==Kind::Crawler?7:8;hurt(difficulty==0?n/2:difficulty==2?n+4:n);}
+   if(sight&&d<.80&&e.cooldown<=0){e.cooldown=1.05;creatureSound(e.kind==Kind::Walker?Cue::ZombieAttack:e.kind==Kind::Runner?Cue::RunnerAttack:Cue::EnemyAttack,e);e.vocalAt=time+2.;int n=e.kind==Kind::Overseer?25:e.kind==Kind::Brute?20:e.kind==Kind::Warden?18:e.kind==Kind::Runner?12:e.kind==Kind::Crawler?7:8;hurt(difficulty==0?n/2:difficulty==2?n+4:n);}
   }
  }
 };

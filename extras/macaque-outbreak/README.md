@@ -1,4 +1,4 @@
-# Macaque Outbreak 0.3.0
+# Macaque Outbreak 0.3.1
 
 An original standalone retro first-person horror shooter for Macaque Classic and other Debian-based Linux systems. Escape the isolated Blackridge Research Complex after a containment failure. This is a native C++17/SDL2 raycasting game, not a browser app or a Marathon recreation. The original three maps return, joined by 17 new campaign sectors and two optional hidden bonus levels. All maps, creatures, sprites, textures, synthesized effects and rendering code are included in this repository.
 
@@ -7,7 +7,7 @@ An original standalone retro first-person horror shooter for Macaque Classic and
 Install the optional amd64 Debian package, then launch **Macaque Outbreak** from Applications / Games, or use:
 
 ```sh
-sudo apt install ./macaque-outbreak_0.3.0_amd64.deb
+sudo apt install ./macaque-outbreak_0.3.1_amd64.deb
 macaque-outbreak
 ```
 
@@ -43,6 +43,8 @@ The 20-sector campaign visits the morgue, maintenance tunnels, lost archive, hyd
 | 8 | Rocket launcher | Explosive splash damage, including self-damage at close range |
 
 Version 0.3.0 includes 39 original synthesized sound cues, a stereo mixer with distance attenuation and directional creature sounds, environmental ambience, surface-dependent footsteps, weapon-specific firing, reload, impacts, creature growls, boss roars, pickup and door effects, secret and lift sounds, and a low-health heartbeat. M toggles sound immediately. The sound engine remains fully offline and requires no additional media files.
+
+Version 0.3.1 adds 12 original zombie-focused cues (51 total): low and ragged idle groans, an alert growl, attack snarl, pain vocal, death rattle, shuffling steps, separate runner breath/attack/pain/death voices and a body impact. Individual vocal timers and subtle pitch variation keep crowds from sounding synchronized. Obstructed and distant zombies are quieter and muffled, so they can be heard behind closed doors before they are visible. The engine uses breath-driven moving-resonance synthesis for these voices, not recorded actors. Existing saves, weapons and levels are unchanged.
 
 Choose Story, Standard or Hardcore difficulty. Highlight Practice / Sector on the title screen and press Left or Right to select any of the 20 main levels, then Enter to play with all weapons, invincibility and unlimited ammo. F1 opens the single-player cheat menu in a campaign. Existing 0.1.0 and 0.2.0 checkpoints are accepted; the new arsenal unlocks progressively in existing maps. The automatic checkpoint is saved at the start of each sector, not after each action. Cheated and practice runs do not overwrite campaign checkpoints. Use New Campaign to start over, or Continue Checkpoint to resume. Saved games are stored under your XDG data directory (normally ~/.local/share/MacaqueOS/MacaqueOutbreak).
 

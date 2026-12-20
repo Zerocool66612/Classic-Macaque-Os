@@ -3,7 +3,7 @@
 import hashlib, re, shutil, struct, subprocess, tempfile, zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-VERSION='0.3.0'
+VERSION='0.3.1'
 def icon(path):
     size=128
     pixels=bytearray()
