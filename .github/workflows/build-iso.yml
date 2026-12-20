@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.31'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.32'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1378,6 +1378,13 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.31 — Expanded Macaque Extras\n\nDiscover the latest published Macaque Trail, Speedway and Outbreak games in a larger Extras shelf with grid and list views, search, category and installed filters, release links, and live installed-state refresh. The fourteen included offline tools still install per user. Standalone games remain separate optional Debian downloads rather than adding their payloads to the ISO.\n\n"+p.read_text())
           PY05531
+      - name: Add published Street Brawl to Extras (0.55.32)
+        run: |
+          python3 - <<'PY05532'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.32 — Macaque Street Brawl in Extras\n\nAdd the verified published Street Brawl 0.10.0 release to the expanded Extras shelf. Detect its actual /usr/games/macaque-street-brawl launcher, expose its official package and checksum release, and keep the game outside the ISO.\n\n"+p.read_text())
+          PY05532
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1460,7 +1467,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.31
+          test "$version" = 0.55.32
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'

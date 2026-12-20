@@ -18,6 +18,12 @@ GAMES={
         'description':'Original retro first-person survival horror with exploration and action.',
         'badge':'MO','color':'#8d424b','package':'macaque-outbreak',
     },
+    'street_brawl': {
+        'title':'Macaque Street Brawl','version':'0.10.0','arch':'all',
+        'description':'Retro comedy street fighting across six sprawling districts, with jump attacks, environmental hazards and arcade sounds.',
+        'badge':'SB','color':'#754b95','package':'macaque-street-brawl',
+        'launcher':'/usr/games/macaque-street-brawl',
+    },
 }
 
 def release_url(key):
@@ -29,4 +35,5 @@ def package_name(key):
     return f"{data['package']}_{data['version']}_{data['arch']}.deb"
 
 def launcher(key):
-    return Path('/usr/bin')/GAMES[key]['package']
+    data=GAMES[key]
+    return Path(data.get('launcher','/usr/bin/'+data['package']))

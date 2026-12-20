@@ -16,9 +16,9 @@ with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     with patch.object(extras,'manifest',side_effect=lambda key:base/(key+'.json')),patch.object(extras,'launcher',side_effect=lambda key:base/key):
         shelf=extras.Shelf(d);shelf.resize(900,650);shelf.show();app.processEvents()
-        assert shelf.list.count()==17 and shelf.list.viewMode()==QListView.IconMode
+        assert shelf.list.count()==18 and shelf.list.viewMode()==QListView.IconMode
         assert shelf.list.item(0).data(Qt.UserRole)=='trail'
-        shelf.filter.setCurrentText('Games');assert shelf.list.count()==3
+        shelf.filter.setCurrentText('Games');assert shelf.list.count()==4
         shelf.search.setText('speedway');assert shelf.list.count()==1 and shelf.key()=='speedway'
         assert not shelf.open.isEnabled() and shelf.toggle.text()=='Get game…'
         content=Mock();content.available=True;d.launch.return_value.content=content
@@ -37,4 +37,4 @@ with tempfile.TemporaryDirectory() as tmp:
         shelf.hide();app.processEvents();assert not shelf.timer.isActive()
         shelf.close()
 d.close()
-print('PASS: grid and list, three optional games, search, release action, install detection and 14 included tools.')
+print('PASS: grid and list, four optional games, search, release action, install detection and 14 included tools.')
