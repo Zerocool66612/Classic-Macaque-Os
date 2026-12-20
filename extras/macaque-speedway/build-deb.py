@@ -3,7 +3,7 @@
 import hashlib, re, shutil, struct, subprocess, tempfile, zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-VERSION='0.1.0'
+VERSION='0.2.0'
 def icon(path):
     size=128
     pixels=bytearray()
@@ -47,7 +47,8 @@ Priority: optional
 Depends: libc6 (>= {glibc_min}), libstdc++6 (>= 13.2), libgcc-s1, libsdl2-2.0-0 (>= 2.0.18)
 Description: Original native retro comedy arcade racing game
  An offline native arcade racer with six circuits, six comical vehicles,
- championship progression, bonus cheats, and original synthesized audio.
+ championship progression, cartoon police pursuit, spike strips,
+ bonus cheats, and original synthesized audio.
 ''')
         paths=[p for p in root.rglob('*') if p.is_file() and not p.is_relative_to(debian)]
         (debian/'md5sums').write_text(''.join(hashlib.md5(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(root))+'\n' for p in sorted(paths)))

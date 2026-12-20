@@ -30,9 +30,10 @@ inline constexpr Car cars[]={
  {"BANANA BULLET","POTASSIUM-POWERED PERFORMANCE.",205,73,1.32,0xfff8c83e,5,5}
 };
 constexpr int TrackCount=sizeof(tracks)/sizeof(*tracks),CarCount=sizeof(cars)/sizeof(*cars);
-enum Hazard{Chicken,Cone,Peel,Hay,Boost,Police,TurboCrate,Cow};
-enum Cue{Blip,Crash,Squeak,Cluck,Bonk,Siren,Turbo,Go,Win,Horn,Skid};
+enum Hazard{Chicken,Cone,Peel,Hay,Boost,Police,TurboCrate,Cow,Repair};
+enum Cue{Blip,Crash,Squeak,Cluck,Bonk,Siren,Turbo,Go,Win,Horn,Skid,TirePop,RepairDing};
 struct Obstacle{double s,lane;Hazard kind;int usedLap=-1;};
+struct SpikeStrip{double s,lane,width=.34;bool consumed=false;};
 struct Rival{double s,lane,speed,target;int car;double wobble;bool finished=false;double finish=0;};
 inline uint32_t rand32(uint32_t&r){r=r*1664525u+1013904223u;return r;}
 inline double rnd(uint32_t&r){return double(rand32(r)>>8)/16777216.;}
@@ -48,14 +49,17 @@ struct Progress{
 struct Controls{bool gas=false,brake=false,left=false,right=false,turbo=false,repair=false,horn=false;};
 struct Race{
  int track=0,car=0,difficulty=1;bool practice=false,finished=false,cheated=false,moon=false,infinite=false,giant=false,invincible=false,reverse=false;
- double s=0,x=0,speed=0,steer=0,time=0,countdown=3.3,boost=100,damage=0,spin=0,shake=0,flash=0,sayTime=0,collisionWait=0,overtakeWait=0,pursuit=0,patrolGap=65,patrolLane=0,patrolCooldown=0;int place=6,oldPlace=6,laps=0;uint32_t rng=42;
+ double s=0,x=0,speed=0,steer=0,time=0,countdown=3.3,boost=100,damage=0,spin=0,shake=0,flash=0,sayTime=0,collisionWait=0,overtakeWait=0,pursuit=0,patrolGap=65,patrolLane=0,patrolCooldown=0,tireDamage=0,spikeTimer=0,sirenTimer=0;int tickets=0,escapes=0,spikesHit=0,spikesDeployed=0,spikeBudget=0;int place=6,oldPlace=6,laps=0;uint32_t rng=42;
  std::string message="START YOUR QUESTIONABLE ENGINES!";
- std::vector<Obstacle> hazards;std::vector<Rival> rivals;std::vector<Cue> cues;
+ std::vector<Obstacle> hazards;std::vector<SpikeStrip> strips;std::vector<Rival> rivals;std::vector<Cue> cues;
  const Track& t()const{return tracks[track];}const Car& c()const{return cars[car];}
  double shape(double d)const{double u=(reverse?-1:1)*d/t().length*2*PI;return t().curve*(115*std::sin(u*2)+45*std::sin(u*5+.6));}
  double slope(double d)const{double u=(reverse?-1:1)*d/t().length*2*PI;return (reverse?-1:1)*t().curve*(230*std::cos(u*2)+225*std::cos(u*5+.6))*2*PI/t().length;}
  double turn(double d)const{return clamp((slope(d+45)-slope(d-45))*.8,-.85,.85);}
  double obstacleLane(const Obstacle&o)const{double l=reverse?-o.lane:o.lane;if(o.kind==Chicken||o.kind==Cow)l+=.23*std::sin(time*2.8+o.s);if(o.kind==Police)l+=.28*std::sin(time*1.3+o.s);return clamp(l,-.85,.85);}
+ double tireFactor()const{return tireDamage>0?.72:1.;}
+ double topSpeed()const{return c().top*(1-damage*.0035)*tireFactor();}
+ double nextStrip()const{double closest=1e9;for(const auto& strip:strips)if(!strip.consumed&&strip.s>=s)closest=std::min(closest,strip.s-s);return closest;}
  double obstaclePos(const Obstacle&o)const{return reverse?wrap(t().length-o.s,t().length):o.s;}
  void say(std::string msg,double dur=3){message=std::move(msg);sayTime=dur;}
  void start(int tr,int ca,int diff,bool prac=false){
@@ -64,10 +68,28 @@ struct Race{
   for(double z=115;z<t().length-80;z+=84+rnd(rng)*85){int k=int(rnd(rng)*6);Hazard h=k==0?Peel:k==1?Boost:k==2?TurboCrate:track==0?(k==3?Chicken:Hay):track==1?(k==3?Police:Cone):track==2?(k==3?Cow:Cone):track==3?(k==3?Hay:Cone):track==4?(k==3?Cow:Peel):(k==3?Police:Peel);double lane=(int(rnd(rng)*3)-1)*.57;hazards.push_back({z,lane,h});}
   // Ensure every circuit offers recoverable turbo and its signature joke hazard.
   hazards.push_back({t().length*.49,-.65,Boost});hazards.push_back({t().length*.76,.65,TurboCrate});hazards.push_back({t().length*.34,.18,Hazard(track==0?Chicken:track==1?Police:track==4?Cow:Peel)});
+  hazards.push_back({t().length*.25,.58,Repair});hazards.push_back({t().length*.59,-.58,Repair});hazards.push_back({t().length*.88,.58,Repair});
   say("START YOUR QUESTIONABLE ENGINES!",4);
  }
- void cheat(int which){cheated=true;if(which==0)infinite=!infinite;if(which==1)moon=!moon;if(which==2)giant=!giant;if(which==3){invincible=!invincible;damage=0;}if(which==4){reverse=!reverse;for(auto &o:hazards)o.usedLap=-1;}if(which==5){damage=0;boost=100;}}
+ void cheat(int which){cheated=true;if(which==0)infinite=!infinite;if(which==1)moon=!moon;if(which==2)giant=!giant;if(which==3){invincible=!invincible;damage=0;tireDamage=0;}if(which==4){reverse=!reverse;for(auto &o:hazards)o.usedLap=-1;strips.clear();spikeTimer=1;}if(which==5){damage=0;boost=100;tireDamage=0;}}
+ void spikeHit(){
+  if(invincible){cues.push_back(Bonk);say("INDESTRUCTIBLE TIRES. THE LAW IS CONFUSED.");return;}
+  spikesHit++;tireDamage=8;damage=std::min(90.,damage+8);speed*=.66;shake=.65;flash=.35;spin=.75;cues.push_back(TirePop);
+  say("POP! YOUR TIRES HAVE RESIGNED.",3.5);
+ }
+ void beginPursuit(){
+  pursuit=track==1||track==5?13:10;patrolGap=32;patrolLane=clamp(x+.35,-.8,.8);patrolCooldown=25;spikeTimer=1.25;spikeBudget=difficulty==2?2:1;sirenTimer=0;
+  cues.push_back(Siren);say(track==4?"SPACE PATROL! YOU BROKE THE MOON SPEED LIMIT.":"POLICE PURSUIT! YOUR FAN CLUB HAS ARRIVED.",3);
+ }
+ bool deployStrip(){
+  // Deliberately exaggerated arcade obstacle, limited to part of the road.
+  if(spikeBudget<=0||s+320>=t().length*t().laps)return false;
+  double lane=(rnd(rng)<.5?-.48:.48);
+  strips.push_back({s+clamp(speed*1.65,190.,335.),lane,.35,false});
+  spikeBudget--;spikesDeployed++;cues.push_back(Siren);say("SPIKES AHEAD! THE COPS BROUGHT EXTRA POINTS.",3.0);return true;
+ }
  void hit(const Obstacle&o){
+  if(o.kind==Repair){tireDamage=0;damage=std::max(0.,damage-18);cues.push_back(RepairDing);say("FREE PIT SERVICE! DO NOT READ THE WARRANTY.");return;}
   if(o.kind==Boost||o.kind==TurboCrate){boost=std::min(100.,boost+(o.kind==Boost?35:65));speed=std::min(c().top*1.18,speed+15);cues.push_back(Turbo);say(o.kind==TurboCrate?"EXTRA SPICY TURBO DELIVERED!":"TURBO! WHAT COULD POSSIBLY GO WRONG?");return;}
   if(invincible){cues.push_back(Bonk);say("NOT EVEN INSURANCE CAN STOP YOU.");return;}
   collisionWait=.7;shake=.5;flash=.25;speed*=o.kind==Peel?.79:.64;damage=std::min(90.,damage+(o.kind==Police?15:9));
@@ -83,8 +105,8 @@ struct Race{
   dt=std::min(dt,.05);
   sayTime=std::max(0.,sayTime-dt);shake=std::max(0.,shake-dt);flash=std::max(0.,flash-dt);spin=std::max(0.,spin-dt);collisionWait=std::max(0.,collisionWait-dt);overtakeWait=std::max(0.,overtakeWait-dt);
   if(countdown>0){countdown-=dt;if(countdown<=0){cues.push_back(Go);say("GO! THE BRAKES ARE OPTIONAL!",2.5);}return;}
-  time+=dt;double old=s;double top=c().top*(1-damage*.0035);bool turbo=a.turbo&&boost>0&&speed>22&&a.gas;double target=top*(turbo?1.36:1);
-  if(a.gas)speed+=c().acc*(turbo?1.72:1)*dt;
+  time+=dt;if(tireDamage>0){tireDamage=std::max(0.,tireDamage-dt);if(tireDamage==0){cues.push_back(RepairDing);say("TIRES FIXED! THE PIT CREW USED DUCT TAPE.",2.5);}}double old=s;double oldX=x;double top=topSpeed();bool turbo=a.turbo&&boost>0&&speed>22&&a.gas;double target=top*(turbo?1.36:1);
+  if(a.gas)speed+=c().acc*(turbo?1.72:1)*tireFactor()*dt;
   else speed-=dt*(17+speed*.12);
   if(a.brake)speed-=dt*115;
   if(speed>target)speed-=dt*72;
@@ -93,24 +115,37 @@ struct Race{
   else boost=std::min(100.,boost+dt*1.9);
   double control=(a.right?1:0)-(a.left?1:0);steer+=(control-steer)*std::min(1.,dt*(track==2?3.3:8.));
   if(spin>0)steer+=std::sin(time*19)*.5;
-  x+=steer*dt*c().handling*(.32+speed*.0075)/(moon?1.45:1.0);
+  x+=steer*dt*c().handling*(.32+speed*.0075)*(tireDamage>0?.74:1)/(moon?1.45:1.0);
+  if(tireDamage>0)x+=std::sin(time*16)*dt*.18;
   x-=turn(s)*dt*(speed/top)*(speed/top)*.67;
   if(std::abs(x)>1){speed-=dt*65;if(std::abs(x)>1.22&&collisionWait<=0){damage=std::min(90.,damage+(invincible?0:2));collisionWait=.55;cues.push_back(Skid);say("THE ROAD IS OVER THERE.",2.0);shake=.24;}}
   x=clamp(x,-1.25,1.25);speed=std::max(0.,speed);s+=speed*dt;
-  // A cartoon patrol joins the race after sustained speeding on urban tracks.
+  // Cartoon patrols join every circuit; city and night circuits sustain longer chases.
   patrolCooldown=std::max(0.,patrolCooldown-dt);
-  if((track==1||track==5)&&patrolCooldown<=0&&speed>145&&time>8&&pursuit<=0){
-   pursuit=7;patrolGap=42;patrolLane=clamp(x+.35,-.8,.8);patrolCooldown=24;cues.push_back(Siren);say("POLICE PURSUIT! YOUR FAN CLUB HAS ARRIVED.",3);
-  }
+  if(patrolCooldown<=0&&speed>(difficulty==0?138:125)&&time>8&&pursuit<=0)beginPursuit();
   if(pursuit>0){
-   pursuit-=dt;patrolLane+=(x-patrolLane)*dt*.55;patrolGap+=dt*(speed-(c().top*.94+12));patrolGap=clamp(patrolGap,1.,95.);
-   if(patrolGap<4&&std::abs(patrolLane-x)<.28){if(!invincible){speed*=.72;damage=std::min(90.,damage+7);}pursuit=0;shake=.32;cues.push_back(Siren);say("TICKET ISSUED: EXCESSIVE NONSENSE.");}
-   else if(pursuit<=0||patrolGap>90){pursuit=0;say("POLICE LOST! THEY STOPPED FOR DONUTS.",3);cues.push_back(Blip);}
+   pursuit-=dt;spikeTimer-=dt;sirenTimer-=dt;
+   if(sirenTimer<=0){cues.push_back(Siren);sirenTimer=2.2;}
+   if(spikeTimer<=0&&spikeBudget>0){if(deployStrip())spikeTimer=4.8;else spikeBudget=0;}
+   patrolLane+=(x-patrolLane)*dt*.55;patrolGap+=dt*(speed-(c().top*.89+8+4*difficulty));patrolGap=clamp(patrolGap,1.,110.);
+   // Allow a short opening chase so the spike deployment is visible before the cartoon ticket.
+   if(spikeBudget<(difficulty==2?2:1)&&patrolGap<4&&std::abs(patrolLane-x)<.28&&spikeTimer<3.5){
+    if(!invincible){speed*=.76;damage=std::min(90.,damage+6);}
+    pursuit=0;tickets++;shake=.32;cues.push_back(Siren);say("TICKET ISSUED: EXCESSIVE NONSENSE.");
+   }else if(pursuit<=0||(patrolGap>=108&&spikeBudget<(difficulty==2?2:1))){pursuit=0;escapes++;say("POLICE LOST! THEY STOPPED FOR DONUTS.",3);cues.push_back(Blip);}
   }
+  // Swept collision with absolute-distance one-shot obstacles. Lane interpolation
+  // prevents crossing the whole strip between simulation frames without a hit.
+  for(auto& strip:strips)if(!strip.consumed&&old<=strip.s&&s>=strip.s){
+   strip.consumed=true;double f=clamp((strip.s-old)/std::max(.001,s-old),0.,1.),lane=oldX+(x-oldX)*f;
+   if(std::abs(lane-strip.lane)<=strip.width+(giant?.16:.10))spikeHit();
+   else{cues.push_back(Blip);say("NICE! ZERO POINTS FOR THE SPIKE SQUAD.",2.5);}
+  }
+  strips.erase(std::remove_if(strips.begin(),strips.end(),[&](const auto& strip){return strip.s<s-90;}),strips.end());
   if(a.horn){cues.push_back(Horn);say("HONK IF YOUR WARRANTY IS VOID!",2.3);}
   // Each obstacle is consumed only once per lap, including FPS-independent swept hits.
   for(auto&o:hazards){double pos=obstaclePos(o);int lap=int((s-pos)/t().length);if(s<pos)lap=-1;double z=pos+lap*t().length;if(lap>=0&&o.usedLap!=lap&&old<=z+3&&s>=z&&std::abs(x-obstacleLane(o))<(giant?.34:.24)){
-   if(o.kind==Boost||o.kind==TurboCrate||collisionWait<=0){hit(o);o.usedLap=lap;}
+   if(o.kind==Boost||o.kind==TurboCrate||o.kind==Repair||collisionWait<=0){hit(o);o.usedLap=lap;}
   }}
   for(auto&r:rivals){
    if(r.finished)continue;

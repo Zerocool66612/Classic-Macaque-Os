@@ -1,4 +1,4 @@
-# Macaque Speedway 0.1.0
+# Macaque Speedway 0.2.0
 
 Fast cars. Bad decisions. Questionable drivers.
 
@@ -9,7 +9,7 @@ An original native C++17/SDL2 pseudo-3D comedy arcade racer for Macaque Classic 
 Download the optional Debian installer, then run:
 
 ```sh
-sudo apt install ./macaque-speedway_0.1.0_amd64.deb
+sudo apt install ./macaque-speedway_0.2.0_amd64.deb
 macaque-speedway
 ```
 
@@ -29,6 +29,10 @@ The app also appears in Applications / Games. It starts fullscreen at a fixed 16
 ## Race modes
 
 Championship starts with Chicken County and the Rust Rocket or Granny Express. Finish among the top three to unlock the next circuit and additional vehicles. Select the garage to choose an unlocked car. The game automatically saves progress and personal race records after legitimate championship finishes. Quick Race allows practice on all six tracks, without changing championship records.
+
+## New in 0.2.0: the Police & Spike Strips update
+
+Cartoon patrols can now pursue the player on every circuit, with longer city and night pursuits and more spike deployments on Road Rage difficulty. Flashing police cars appear in a dedicated rear-view panel and near the dynamically deployed spike hazards. The warning HUD displays approaching strips. Hitting a strip punctures a tire, reduces top speed and handling, creates tire smoke, and plays an original tire-pop effect. The tire temporarily recovers after eight seconds or can be repaired with the green trackside repair pickups. The finish screen counts police escapes, tickets and strip hits. Invincible bumper also protects the tires; the existing repair cheat now fixes them. Progress from 0.1.0 carries forward automatically.
 
 Six circuits:
 - Chicken County (3 laps): chickens and hay bales, plus angry roadside farmers.
@@ -63,6 +67,6 @@ make test
 python3 build-deb.py
 ```
 
-The simulation test exercises all six full races, hazards, unlocks, cheats and persistence. The SDL dummy-driver smoke test renders all six circuits and the garage/title, and exercises the sound queue. Interactive display, sound hardware and controller support have not been verified; keyboard is the supported control method.
+The simulation test exercises all six full races, hazards, unlocks, cheats and persistence, plus police deployment on all circuits, swept spike hit/miss, tire repair, ticket and escape behavior. The SDL dummy-driver smoke test renders all six circuits and the garage/title, and exercises the sound queue. Interactive display, sound hardware and controller support have not been verified; keyboard is the supported control method.
 
 All game visuals, maps, game logic and synthesized audio are original project assets. MIT licensed.

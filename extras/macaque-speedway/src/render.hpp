@@ -22,10 +22,10 @@ inline double project(double z){return Near/(Near+std::max(z,0.));}
 inline int roadY(double z){return Horizon+int((SH-Horizon)*project(z));}
 inline double roadW(double z){return 625*project(z);}
 inline double center(const Race&g,double z){double base=g.s-CameraBack;return SW*.5+(g.shape(base+z)-g.shape(base)-g.slope(base)*z)*project(z)*2.0-g.x*roadW(z)*.96;}
-inline void carSprite(Canvas&c,int X,int Y,double w,int idx,double lean=0,bool lights=false,bool giant=false){
+inline void carSprite(Canvas&c,int X,int Y,double w,int idx,double lean=0,bool lights=false,bool giant=false,Color overrideColor=0){
  const Car&car=cars[idx%CarCount];double h=w*.66;int x=X-int(w*.5),y=Y-int(h);auto R=[&](double a,double b,double d,double e,Color col){c.rect(x+int(a*w/100+lean*(100-b)*w/700),y+int(b*h/100),std::max(1,int(d*w/100)),std::max(1,int(e*h/100)),col);};
  auto P=[&](std::array<std::pair<int,int>,4> pts,Color col){auto a=pts[0],b=pts[1],d=pts[2],e=pts[3];auto xx=[&](auto p){return x+int(p.first*w/100+lean*(100-p.second)*w/700);};auto yy=[&](auto p){return y+int(p.second*h/100);};poly(c,{{xx(a),yy(a)},{xx(b),yy(b)},{xx(d),yy(d)},{xx(e),yy(e)}},col);};
- Color body=car.color,dark=shade(body,.46),mid=shade(body,.78),hi=shade(body,1.24),glass=rgb(35,65,91),black=rgb(15,18,27),steel=rgb(148,158,177);
+ Color body=overrideColor?overrideColor:car.color,dark=shade(body,.46),mid=shade(body,.78),hi=shade(body,1.24),glass=rgb(35,65,91),black=rgb(15,18,27),steel=rgb(148,158,177);
  oval(c,X,Y-1,int(w*.54),std::max(1,int(h*.12)),rgb(28,29,37));
  int tire=giant?24:17;R(4,62,tire,36,black);R(96-tire,62,tire,36,black);R(8,70,tire-8,19,rgb(65,66,79));R(100-8-tire,70,tire-8,19,rgb(65,66,79));
  if(car.type==2){R(23,12,54,60,dark);R(28,9,44,42,body);R(35,4,30,29,black);R(42,3,16,23,steel);R(12,58,76,24,body);R(20,63,60,11,hi);R(44,44,12,18,rgb(232,174,80));}
@@ -38,6 +38,17 @@ inline void carSprite(Canvas&c,int X,int Y,double w,int idx,double lean=0,bool l
   if(car.type==1){R(31,5,38,5,rgb(242,212,132));R(35,11,30,7,body);}else{R(9,46,82,5,dark);R(14,45,72,3,hi);R(45,51,10,20,hi);}
  }
  R(12,65,18,9,lights?rgb(255,117,85):rgb(191,44,53));R(70,65,18,9,lights?rgb(255,117,85):rgb(191,44,53));R(16,67,10,3,rgb(255,181,126));R(74,67,10,3,rgb(255,181,126));R(34,72,32,10,rgb(22,27,36));R(40,74,20,6,rgb(238,226,177));R(9,85,82,6,steel);R(16,90,14,5,black);R(70,90,14,5,black);
+}
+inline void patrolSprite(Canvas&c,int x,int y,double w,double time){
+ carSprite(c,x,y,w,0,0,false,false,rgb(66,108,176));
+ int ww=std::max(2,int(w*.75)),hh=std::max(1,int(w*.11));
+ c.rect(x-ww/2,y-int(w*.29),ww,hh,rgb(236,236,225));
+ if(w>=50)text(c,x-tw("POLICE",1)/2,y-int(w*.27),"POLICE",1,rgb(34,56,83));
+ int lightW=std::max(4,int(w*.46)),lightH=std::max(2,int(w*.06)),lightY=y-int(w*.59);
+ c.rect(x-lightW/2-1,lightY-1,lightW+2,lightH+2,rgb(23,30,44));
+ bool phase=int(time*8)%2;
+ c.rect(x-lightW/2,lightY,lightW/2-1,lightH,phase?rgb(255,65,65):rgb(108,42,55));
+ c.rect(x,lightY,lightW/2,lightH,phase?rgb(45,74,113):rgb(84,190,255));
 }
 inline void scene(Canvas&c,const Race&g){
  auto p=palettes[tracks[g.track].theme];for(int y=0;y<=Horizon;y++)c.rect(0,y,SW,1,mix(p.sky,p.sky2,double(y)/Horizon));
@@ -60,10 +71,23 @@ inline void scene(Canvas&c,const Race&g){
  double base=g.s-CameraBack;int first=int(std::floor(base/42));
  for(int i=first;i<first+16;i++){double z=i*42-base;if(z<3||z>600)continue;items.push_back({z,-1.23-double(hash(i,13)%20)/100,2,i});items.push_back({z+5,1.24+double(hash(i,19)%20)/100,2,i+13});}
  for(size_t i=0;i<g.hazards.size();i++){auto&o=g.hazards[i];double pos=g.obstaclePos(o),z=wrap(pos-base,g.t().length);int lap=int(std::floor((base+z)/g.t().length));if(z<600&&o.usedLap!=lap)items.push_back({z,g.obstacleLane(o),0,int(i)});}
+ for(size_t i=0;i<g.strips.size();i++){auto&strip=g.strips[i];double z=strip.s-base;if(!strip.consumed&&z>=2&&z<600){items.push_back({z,strip.lane,3,int(i)});items.push_back({z+17,strip.lane>0?1.11:-1.11,4,int(i)});}}
  for(size_t i=0;i<g.rivals.size();i++){auto&r=g.rivals[i];double z=r.s-base;if(z>2&&z<600)items.push_back({z,r.lane,1,int(i)});}
  std::sort(items.begin(),items.end(),[](auto&a,auto&b){return a.z>b.z;});
  for(auto o:items){double scale=project(o.z);int x=int(center(g,o.z)+roadW(o.z)*o.lane),y=roadY(o.z);if(x<-200||x>SW+200||y<=Horizon)continue;
   if(o.kind==1){auto&r=g.rivals[o.id];carSprite(c,x,y,170*scale,r.car,0,false);continue;}
+  if(o.kind==4){patrolSprite(c,x,y,170*scale,g.time);continue;}
+  if(o.kind==3){
+   const auto&strip=g.strips[o.id];int half=std::max(2,int(roadW(o.z)*strip.width)),h=std::max(2,int(17*scale));
+   c.rect(x-half,y-h,half*2,h,rgb(29,33,43));
+   c.rect(x-half,y-h,half*2,std::max(1,h/3),rgb(250,158,45));
+   int count=std::max(2,std::min(12,half/4));
+   for(int j=0;j<count;j++){int a=x-half+j*2*half/count,b=x-half+(j+1)*2*half/count;poly(c,{{a,y-1},{(a+b)/2,y-h*2},{b,y-1}},rgb(219,225,225));}
+   // Bright end markers make the boundaries readable in the distance.
+   for(int dx:{-half,half}){int xx=x+dx;c.rect(xx-std::max(1,h/3),y-h*4,std::max(2,h*2/3),h*4,rgb(240,128,55));c.rect(xx-std::max(1,h/3),y-h*3,std::max(2,h*2/3),std::max(1,h/2),rgb(250,227,174));}
+   if(half>42){c.rect(x-34,y-h*5-10,68,11,rgb(23,30,42));text(c,x-tw("SPIKES!",1)/2,y-h*5-8,"SPIKES!",1,rgb(255,180,79));}
+   continue;
+  }
   int size=std::max(2,int(80*scale));
   auto R=[&](double a,double b,double w,double h,Color col){c.rect(x+int(a*size),y+int(b*size),std::max(1,int(w*size)),std::max(1,int(h*size)),col);};
   if(o.kind==2){
@@ -81,7 +105,8 @@ inline void scene(Canvas&c,const Race&g){
    case Cone:poly(c,{{x,y-int(size*.96)},{x-int(size*.39),y},{x+int(size*.39),y}},rgb(234,106,46));R(-.25,-.43,.5,.11,rgb(246,232,190));R(-.48,-.12,.96,.12,rgb(49,43,46));break;
    case Peel:poly(c,{{x,y-int(size*.56)},{x-int(size*.48),y-int(size*.09)},{x+int(size*.12),y-int(size*.26)},{x+int(size*.48),y},{x+int(size*.13),y-int(size*.53)}},rgb(252,208,48));R(0,-.63,.12,.14,rgb(114,92,36));break;
    case Hay:oval(c,x,y-int(size*.35),int(size*.5),int(size*.39),rgb(191,146,71));oval(c,x,y-int(size*.35),int(size*.37),int(size*.29),rgb(221,180,88));R(-.12,-.7,.1,.68,rgb(119,85,43));break;
-   case Police:carSprite(c,x,y,size*1.9,0);R(-.58,-.52,1.16,.25,rgb(237,231,213));R(-.36,-1.14,.72,.12,rgb(20,26,37));R(-.34,-1.12,.33,.09,int(g.time*7)%2?rgb(255,66,67):rgb(76,74,110));R(.02,-1.12,.31,.09,int(g.time*7)%2?rgb(75,80,117):rgb(78,196,255));break;
+   case Police:patrolSprite(c,x,y,size*1.9,g.time);break;
+   case Repair:R(-.46,-.62,.92,.62,rgb(38,74,73));R(-.40,-.55,.80,.49,rgb(111,213,144));R(-.16,-.46,.32,.32,rgb(235,242,214));R(-.30,-.37,.60,.14,rgb(235,242,214));R(-.08,-.55,.16,.49,rgb(235,242,214));break;
    default:R(-.4,-.62,.8,.6,rgb(33,77,103));R(-.36,-.57,.72,.51,rgb(63,206,196));R(-.28,-.51,.56,.37,rgb(35,103,124));if(size>11){poly(c,{{x,y-int(size*.54)},{x+int(size*.24),y-int(size*.35)},{x+int(size*.06),y-int(size*.35)},{x-int(size*.12),y-int(size*.09)},{x-int(size*.02),y-int(size*.35)},{x-int(size*.24),y-int(size*.35)}},rgb(255,236,126));}break;
   }
  }
@@ -90,8 +115,14 @@ inline void scene(Canvas&c,const Race&g){
  carSprite(c,px,py+10,g.giant?150:126,g.car,g.steer,g.speed>10&&g.flash>0,g.giant);
  if(g.boost>0&&g.speed>g.c().top){for(int i=0;i<8;i++){int dx=int(hash(i,int(g.time*22))%80)-40;poly(c,{{px+dx-5,py+6},{px+dx+5,py+6},{px+dx,py+17+int(hash(i,7)%18)}},i&1?rgb(85,221,255):rgb(255,209,78));}}
  if(g.pursuit>0){
-  int gapX=SW/2+int((g.patrolLane-g.x)*160);int yy=SH-64;carSprite(c,gapX,yy,90,0);c.rect(gapX-24,yy-60,48,7,rgb(21,28,42));c.rect(gapX-22,yy-59,21,5,int(g.time*9)%2?rgb(255,89,71):rgb(90,64,98));c.rect(gapX+1,yy-59,21,5,int(g.time*9)%2?rgb(70,76,119):rgb(92,190,255));text(c,SW/2-36,61,"POLICE!",2,rgb(255,143,102));
+  // Police draw in a small rear-view display, not over the player's race lane.
+  c.rect(16,60,156,71,rgb(21,29,43));c.frame(16,60,156,71,rgb(119,147,166));text(c,23,67,"REAR VIEW / POLICE",1,rgb(252,156,104));
+  c.rect(24,80,140,43,rgb(64,72,84));c.line(34,121,78,80,rgb(214,213,187));c.line(154,121,109,80,rgb(214,213,187));
+  int xx=94+int(clamp(g.patrolLane-g.x,-.8,.8)*38),yy=121-int(clamp(g.patrolGap/110,0,1)*15);
+  patrolSprite(c,xx,yy,clamp(62-g.patrolGap*.28,30,62),g.time);
  }
+ if(g.tireDamage>0){for(int i=0;i<6;i++){int sx=px+(i%2?-46:46)+int(hash(i,int(g.time*12))%17)-8;int sy=py+6+int(hash(i,19)%18);oval(c,sx,sy,3+i%3,2,rgb(136,126,124));}}
+
  if(g.shake>0&&g.damage>0){for(int i=0;i<3;i++){int dx=(i-1)*46+int((1-g.shake)*85*(i==1?1:-1)),dy=int((1-g.shake)*45);oval(c,px+dx,py-dy-35,7,3,rgb(206,199,179));}}
  if(g.track==2||g.track==5){for(int i=0;i<(g.track==2?80:45);i++){int xx=int(wrap(double(hash(i,8)%SW)+g.time*(g.track==2?11:68),SW)),yy=int(wrap(double(hash(i,9)%SH)+g.time*(g.track==2?28:160),SH));if(g.track==2)c.rect(xx,yy,2,2,rgb(232,239,236));else c.line(xx,yy,xx-4,yy+9,rgb(111,121,147));}}
  if(g.flash>0)c.tint(rgb(230,109,55),g.flash*.24);
@@ -103,8 +134,12 @@ inline void hud(Canvas&c,const Race&g){
  c.rect(10,10,780,42,panel);c.rect(10,50,780,2,cyan);
  text(c,22,18,"POS",1,muted);text(c,22,30,std::to_string(g.place)+"/6",2,cream);text(c,111,18,"LAP",1,muted);text(c,111,30,std::to_string(std::min(g.laps+1,g.t().laps))+"/"+std::to_string(g.t().laps),2,cream);
  centered(c,18,g.t().name,2,cream);centered(c,37,clockText(g.time),1,muted);text(c,635,18,"TURBO",1,muted);c.rect(635,31,138,11,rgb(52,61,77));c.rect(635,31,int(138*g.boost/100),11,cyan);
- c.rect(0,390,800,60,panel);c.rect(0,390,800,2,rgb(78,115,137));gauge(c,18,404,156,"BUMPER HEALTH",1-g.damage/100,orange);text(c,190,405,g.c().name,1,muted);text(c,190,419,std::to_string(int(g.speed*1.45)),3,cream);text(c,256,425,"KM/H",1,muted);
- gauge(c,335,404,220,"RACE PROGRESS",g.s/(g.t().length*g.t().laps),cyan);text(c,576,407,"SPACE TURBO",1,cream);text(c,576,422,"ESC PAUSE  H HORN",1,muted);
+ c.rect(0,390,800,60,panel);c.rect(0,390,800,2,rgb(78,115,137));gauge(c,14,404,118,"BUMPER",1-g.damage/100,orange);
+ gauge(c,146,404,108,g.tireDamage>0?"FLAT TIRE":"TIRES",g.tireDamage>0?1-g.tireDamage/8:1,g.tireDamage>0?rgb(236,87,70):cyan);
+ text(c,271,404,g.c().name,1,muted);text(c,272,419,std::to_string(int(g.speed*1.45)),3,cream);text(c,332,425,"KM/H",1,muted);
+ gauge(c,400,404,142,"RACE PROGRESS",g.s/(g.t().length*g.t().laps),cyan);text(c,558,405,"SPACE TURBO",1,cream);text(c,558,422,"ESC PAUSE / H HORN",1,muted);
+ if(g.pursuit>0){c.rect(316,59,168,20,panel);c.frame(316,59,168,20,rgb(231,82,70));centered(c,65,"POLICE PURSUIT",1,rgb(255,147,97));}
+ if(g.nextStrip()<360){c.rect(289,85,222,28,panel);c.frame(289,85,222,28,orange);centered(c,92,"SPIKE STRIP AHEAD!",1,orange);centered(c,103,std::to_string(int(g.nextStrip()))+" M",1,cream);}
  if(g.cheated)text(c,658,70,"CHEAT RUN",1,orange);
  if(g.sayTime>0){c.rect(118,350,564,31,panel);c.rect(118,350,3,31,orange);text(c,130,356,"TRACKSIDE ANNOUNCER",1,orange);centered(c,369,g.message,1,cream);}
  if(g.countdown>0){c.rect(344,167,112,75,panel);centered(c,181,std::to_string(std::max(1,int(std::ceil(g.countdown)))),7,orange);}

@@ -7,16 +7,18 @@ from pathlib import Path
 import argparse, os, shutil, tempfile
 def transform(s):
     if "'speedway':" in s and "APPS['speedway']" in s:
-        return s
+        updated=s.replace("macaque-speedway-v0.1.0","macaque-speedway-v0.2.0").replace("Macaque Speedway 0.1.0","Macaque Speedway 0.2.0").replace("Original offline comedy arcade racing, six circuits and vehicles, championship unlocks and cheats.","Original offline comedy arcade racing, six circuits and vehicles, police chases, spike strips and cheats.")
+        compile(updated,'macaque_extras','exec')
+        return updated
     if "OPTIONAL_GAMES={'trail':" in s:
         # Already generalized by another optional game installer. Insert only our own entry.
         a=s.index("OPTIONAL_GAMES={'trail':")
         b=s.index("}",a)
-        entry=",\n'speedway':(Path('/usr/bin/macaque-speedway'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-speedway-v0.1.0')"
+        entry=",\n'speedway':(Path('/usr/bin/macaque-speedway'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-speedway-v0.2.0')"
         updated=s[:b]+entry+s[b:]
         if updated.count("colors=[")!=1 or updated.count("dict(trail='MT',")!=1:
             raise ValueError("Unsupported generalized Extras catalog")
-        updated=updated.replace("colors=[","APPS['speedway']=('Macaque Speedway','Games','Original offline comedy arcade racing, six circuits and vehicles, championship unlocks and cheats.','Macaque Speedway 0.1.0','',0,'','',[])\ncolors=[",1)
+        updated=updated.replace("colors=[","APPS['speedway']=('Macaque Speedway','Games','Original offline comedy arcade racing, six circuits and vehicles, police chases, spike strips and cheats.','Macaque Speedway 0.2.0','',0,'','',[])\ncolors=[",1)
         updated=updated.replace("dict(trail='MT',","dict(trail='MT',speedway='MS',",1)
         compile(updated,'macaque_extras','exec')
         return updated
@@ -28,8 +30,8 @@ def transform(s):
     # Existing 0.55.27 shelf has Trail; generalize its standalone game handling.
     patch("TRAIL_LAUNCHER=Path('/usr/bin/macaque-trail')","""TRAIL_LAUNCHER=Path('/usr/bin/macaque-trail')
 OPTIONAL_GAMES={'trail':(TRAIL_LAUNCHER,'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-trail-v1.1.1'),
-'speedway':(Path('/usr/bin/macaque-speedway'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-speedway-v0.1.0')}""")
-    patch('colors=[',"APPS['speedway']=('Macaque Speedway','Games','Original offline comedy arcade racing, six circuits and vehicles, championship unlocks and cheats.','Macaque Speedway 0.1.0','',0,'','',[])\ncolors=[")
+'speedway':(Path('/usr/bin/macaque-speedway'),'https://github.com/Zerocool66612/Classic-Macaque-Os/releases/tag/macaque-speedway-v0.2.0')}""")
+    patch('colors=[',"APPS['speedway']=('Macaque Speedway','Games','Original offline comedy arcade racing, six circuits and vehicles, police chases, spike strips and cheats.','Macaque Speedway 0.2.0','',0,'','',[])\ncolors=[")
     patch("dict(trail='MT',","dict(trail='MT',speedway='MS',")
     patch("def installed(k):return TRAIL_LAUNCHER.is_file() if k=='trail' else manifest(k).is_file()","def installed(k):return OPTIONAL_GAMES[k][0].is_file() if k in OPTIONAL_GAMES else manifest(k).is_file()")
     patch("    if k=='trail':return # The standalone Debian package owns this app.","    if k in OPTIONAL_GAMES:return # Standalone Debian packages own these apps.")
@@ -68,7 +70,7 @@ def main():
     except ValueError as e:raise SystemExit(str(e)+'; no files changed.')
     if updated==original:print('Speedway already in Extras.');return
     if args.check:print('Compatible catalog; no files changed.');return
-    backup=path.with_name('__init__.py.before-speedway')
+    backup=path.with_name('__init__.py.before-speedway-020')
     if not backup.exists():shutil.copy2(path,backup)
     info=path.stat()
     with tempfile.NamedTemporaryFile(dir=path.parent,mode='w',encoding='utf-8',delete=False) as tmp:
