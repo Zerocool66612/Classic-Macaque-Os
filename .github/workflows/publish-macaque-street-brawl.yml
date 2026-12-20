@@ -1,0 +1,54 @@
+name: Verify and publish Macaque Street Brawl
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/file-management-05505]
+    paths:
+      - 'extras/macaque-street-brawl/**'
+      - '.github/workflows/publish-macaque-street-brawl.yml'
+permissions:
+  contents: write
+concurrency:
+  group: macaque-street-brawl-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extras/macaque-street-brawl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated GUI test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-pil.imagetk xvfb xauth
+      - name: Verify the original Debian package and exercise the game
+        run: |
+          set -euo pipefail
+          package=macaque-street-brawl_0.10.0_all.deb
+          sha256sum -c "$package.sha256"
+          test "$(dpkg-deb -f "$package" Package)" = macaque-street-brawl
+          test "$(dpkg-deb -f "$package" Version)" = 0.10.0
+          test "$(dpkg-deb -f "$package" Architecture)" = all
+          mkdir -p "$RUNNER_TEMP/street-brawl"
+          dpkg-deb -x "$package" "$RUNNER_TEMP/street-brawl"
+          xvfb-run -a /usr/bin/python3 smoke.py "$RUNNER_TEMP/street-brawl"
+      - name: Publish the verified optional game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=macaque-street-brawl-v0.10.0
+          package=macaque-street-brawl_0.10.0_all.deb
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            echo "Release already exists; verifying its existing checksum rather than overwriting."
+            tmp=$(mktemp -d)
+            gh release download "$tag" --dir "$tmp" --pattern "$package" --pattern "$package.sha256"
+            (cd "$tmp" && sha256sum -c "$package.sha256")
+            cmp "$package" "$tmp/$package"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Macaque Street Brawl 0.10.0" --notes-file README.md --latest=false "$package" "$package.sha256"
+          fi
+          gh release view "$tag" --json url,assets
