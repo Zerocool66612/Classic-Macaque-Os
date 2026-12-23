@@ -15,10 +15,15 @@ def _refresh_login_ui(widget):
             card.layout().setSpacing(10)
 
     outer = widget.layout()
+    # The native desktop panel reserves 27 logical pixels; use the same full-width strip.
+    outer.setContentsMargins(0, 0, 0, 0)
     bar = QFrame(widget)
     bar.setObjectName("loginStatusBar")
+    bar.setFixedHeight(27)
+    bar.setAttribute(Qt.WA_StyledBackground, True)
     row = QHBoxLayout(bar)
-    row.setContentsMargins(16, 7, 16, 7)
+    row.setContentsMargins(3, 0, 3, 0)
+    row.setSpacing(0)
     brand = QLabel("Macaque Classic", bar)
     brand.setObjectName("loginBrand")
     row.addWidget(brand)
@@ -28,7 +33,7 @@ def _refresh_login_ui(widget):
     clock = QLabel(bar)
     clock.setObjectName("loginClock")
     row.addWidget(status)
-    row.addSpacing(16)
+    row.addSpacing(8)
     row.addWidget(clock)
     outer.insertWidget(0, bar)
 
@@ -141,10 +146,15 @@ def _login_refresh_style(mode):
     }
     bg, card, top, fg, border, accent, bar = colors.get(mode, colors["classic"])
     radius = 3 if mode == "classic" else 12
+    panel_top,panel_bottom,panel_text,panel_edge,panel_border = (
+        ("#50565c","#2b3035","#f4f4f4","#70767c","#111417") if mode == "dark"
+        else ("#f5f5f5","#bdbdbd","#171717","#ffffff","#444444")
+    )
     return f"""
-      QFrame#loginStatusBar {{background:{bar};border-bottom:1px solid {border};}}
-      QLabel#loginBrand {{font-weight:bold;font-size:14px;}}
-      QLabel#loginClock,QLabel#loginStatus {{font-size:13px;}}
+      QFrame#loginStatusBar {{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {panel_top},stop:1 {panel_bottom});
+        border-top:1px solid {panel_edge};border-bottom:1px solid {panel_border};}}
+      QFrame#loginStatusBar QLabel {{background:transparent;color:{panel_text};font-size:12px;padding:0 3px;}}
+      QLabel#loginBrand {{font-weight:bold;}}
       QFrame#card {{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {top},stop:1 {card});
         border:1px solid {border};border-radius:{radius}px;padding:16px;}}
       QLabel#heading {{font-size:26px;font-weight:bold;}}
@@ -191,7 +201,7 @@ def main():
         f.write("""
 # 0.55.36: render the actual packaged greeter and exercise non-authentication controls.
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel,QToolButton,QLineEdit
+from PySide6.QtWidgets import QLabel,QToolButton,QLineEdit,QFrame
 greeter['set_login_theme']('classic')
 widget=greeter['Login']()
 widget.resize(800,600)
@@ -208,6 +218,19 @@ assert widget.password.echoMode()==QLineEdit.Password
 widget.password.clear()
 widget.close()
 print('PASS: refreshed login layout and momentary password reveal')
+# The desktop Wayland panel regression reserves exactly 27 logical pixels.
+for mode in ('classic','light','dark'):
+    greeter['set_login_theme'](mode)
+    widget=greeter['Login']()
+    for width,height in ((800,600),(1366,768),(1920,1080)):
+        widget.resize(width,height)
+        widget.show()
+        app.processEvents()
+        bar=widget.findChild(QFrame,'loginStatusBar')
+        assert bar is not None
+        assert (bar.x(),bar.y(),bar.width(),bar.height())==(0,0,widget.width(),27), (mode,bar.geometry())
+    widget.close()
+print('PASS: login top bar matches desktop height across themes and window sizes')
 """)
 
 if __name__ == "__main__":
