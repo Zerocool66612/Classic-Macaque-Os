@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.35'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.36'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1418,6 +1418,15 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.35 — Force Quit Applications\\n\\nOpen Force Quit just below About This PC in the system menu, or press Ctrl+Alt+Esc. Search user-session processes by name or PID, request termination or force-close a selected process after confirmation. Protect the desktop, compositor and essential services, and verify process identity before signaling. The standalone picker respects the active Classic, Light or Dark appearance.\\n\\n"+p.read_text())
           PY05535
+      - name: Refresh native login presentation (0.55.36)
+        run: |
+          python3 refresh/install_login_refresh.py
+          python3 -m py_compile iso/wayland/macaque-login.py desktop/test_appearance_05519.py
+          python3 - <<'PY05536'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.36 — Login presentation refresh\n\nRefined theme-aware login card, local clock, available network and battery status, momentary password reveal and return to the listed account chooser. Preserve the installed account portraits, startup theme and greetd authentication. Physical multi-monitor and native login remain manual checks.\n\n"+p.read_text())
+          PY05536
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1500,7 +1509,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.35
+          test "$version" = 0.55.36
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
