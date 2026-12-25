@@ -96,19 +96,23 @@ def installed_package(info):
                             capture_output=True,text=True,timeout=15)
     return result.returncode == 0 and result.stdout.splitlines() == ['install ok installed',info['version']]
 
-def register_shortcuts(desktop, info):
-    """Create user launchers only for desktop entries actually owned by this package."""
-    from linux_apps import entries, SUFFIX
-    folder = desktop.disk.root/'Applications'
-    if desktop.disk.writable_folder(folder) != folder:
-        raise ValueError('Applications has been redirected.')
+def owned_launchers(info):
+    """Return only discoverable launchers owned by the verified installed package."""
+    from linux_apps import entries
     result = subprocess.run(['/usr/bin/dpkg-query','-L',info['package']],check=True,capture_output=True,text=True,timeout=15)
     owned = {Path(line).resolve() for line in result.stdout.splitlines()
              if line.startswith('/usr/share/applications/') and line.endswith('.desktop')}
+    return {key:item for key,item in entries().items()
+            if Path(item['path']).resolve() in owned}
+
+def register_shortcuts(desktop, info):
+    """Create user launchers only for desktop entries actually owned by this package."""
+    from linux_apps import SUFFIX
+    folder = desktop.disk.root/'Applications'
+    if desktop.disk.writable_folder(folder) != folder:
+        raise ValueError('Applications has been redirected.')
     count = 0
-    for key,item in entries().items():
-        if Path(item['path']).resolve() not in owned:
-            continue
+    for key,item in owned_launchers(info).items():
         name = ''.join(c for c in item['name'] if c not in '/\\' and ord(c)>=32).strip('. ')[:100] or 'Application'
         for index in range(100):
             target=folder/(name+(f' ({index+1})' if index else '')+SUFFIX)

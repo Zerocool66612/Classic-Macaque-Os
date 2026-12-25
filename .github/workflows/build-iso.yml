@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.38'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.39'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1443,6 +1443,14 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.38 — Lock-screen reliability pass\n\nDismiss Macaque-owned popup menus before acquiring the secure Wayland lock when possible. Add a Battery & Power choice between themed GTKLock and compatibility Swaylock, both requiring authentication. Log locker selection and preflight failures without recording input or credentials; keep the existing theme-aware fallback and wake behavior. Real multi-monitor and sleep/wake testing remains required.\n\n"+p.read_text())
           PY05538
+      - name: Record verified Debian installer completion UI (0.55.39)
+        run: |
+          python3 -m py_compile desktop/deb_installer.py desktop/deb_drag_ui.py desktop/test_deb_drag_ui.py
+          python3 - <<'PY05539'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.39 — Package installation completion\\n\\nShow verified Debian package success with a green check, Open App for package-owned launchers, and Close. Save an opt-in auto-close preference, and keep installer failures and shortcut warnings visible. Preserve APT authentication, Software Update and package verification.\\n\\n"+p.read_text())
+          PY05539
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1525,7 +1533,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.38
+          test "$version" = 0.55.39
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
