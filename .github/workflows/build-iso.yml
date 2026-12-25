@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.39'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.40'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1451,6 +1451,22 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.39 — Package installation completion\\n\\nShow verified Debian package success with a green check, Open App for package-owned launchers, and Close. Save an opt-in auto-close preference, and keep installer failures and shortcut warnings visible. Preserve APT authentication, Software Update and package verification.\\n\\n"+p.read_text())
           PY05539
+      - name: Add verified AppImage catalog and application-first search (0.55.40)
+        run: |
+          python3 refresh/install_software_center.py
+          cp refresh/test_software_catalog.py refresh/test_software_catalog_qt.py desktop/
+          python3 desktop/test_software_catalog.py
+          python3 -m py_compile desktop/appimage_store.py desktop/appimage_catalog.py desktop/software_search.py desktop/finish_panels.py desktop/desktop_services.py desktop/test_software_catalog_qt.py
+          python3 - <<'PY05540'
+          from pathlib import Path
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_deb_drag_ui.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_software_catalog_qt.py'))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.40 — Software Center AppImages and cleaner search\n\nBrowse eight curated official AppImages, install or replace per-user copies after SHA256 and x86_64 checks, open installed apps or move them to Trash. Flathub defaults to application-first search, deduplicates IDs, hides add-ons and prioritizes exact names; enable related results when needed. No application binaries are bundled in the ISO.\n\n"+p.read_text())
+          PY05540
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1533,7 +1549,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.39
+          test "$version" = 0.55.40
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
