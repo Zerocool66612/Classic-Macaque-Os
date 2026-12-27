@@ -51,6 +51,8 @@ patch('session_control.py','                def launch():\n', '''               
 ''')
 patch('labwc-rc.xml','</keyboard>','<keybind key="C-A-p"><action name="Execute" command="/usr/local/bin/macaque-action return-prompt" /></keybind>\n </keyboard>')
 patch('chrome.py','        used=sum(b.sizeHint().width() for i,b in enumerate(self.buttons) if i not in hidden)',"""        prompts=getattr(self.d,'prompts',None)
-        if prompts and prompts.records() and prompts.button is not None:available-=prompts.button.sizeHint().width()
+        prompt_button=getattr(prompts,'button',None)
+        if isinstance(prompt_button,QToolButton) and not prompt_button.isHidden():
+            available-=prompt_button.sizeHint().width()
         used=sum(b.sizeHint().width() for i,b in enumerate(self.buttons) if i not in hidden)""")
 print('PASS: scoped prompts, Window menu, running apps, Ctrl+Alt+P and guarded close wired into desktop.')
