@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.43'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.44'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1505,6 +1505,15 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.43 — Single desktop icon per fixed data drive\n\nKeep a detected fixed data drive visible before and after mounting. Match mounted drive records to existing desktop icons by filesystem UUID and device identity instead of adding a second icon. Preserve mounted-drive access, USB eject controls and distinct drives with matching labels.\n\n"+p.read_text())
           PY05543
+      - name: Launch Macaque Shot using native Qt compatibility (0.55.44)
+        run: |
+          python3 desktop/test_openshot_compat.py
+          python3 -m py_compile desktop/linux_app_compat.py desktop/test_openshot_compat.py
+          python3 - <<'PY05544'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.44 — Macaque Shot application launch compatibility\n\nUse the native XWayland Qt launch profile for Macaque Shot, including file arguments. Retain OpenShot support and leave Flatpak, Steam, and unrelated applications untouched.\n\n"+p.read_text())
+          PY05544
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1587,7 +1596,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.43
+          test "$version" = 0.55.44
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'

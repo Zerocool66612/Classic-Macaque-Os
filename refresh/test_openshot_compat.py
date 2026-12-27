@@ -31,6 +31,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert dispatch({'path':str(other)},[])==('/usr/bin/gio',['launch',str(other)],'wayland')
         assert dispatch({'path':str(exported)},[])==('/usr/bin/gio',['launch',str(exported)],'wayland')
         assert dispatch({'path':str(other)},[],('steam',['steam://rungameid/123']))==('steam',['steam://rungameid/123'],'wayland')
+    shot=root/'org.macaque.Shot.desktop'
+    shot.write_text('[Desktop Entry]\nName=Macaque Shot\nExec=macaque-shot %F\n')
+    shot_item={'path':str(shot)}
+    with patch('linux_app_compat.shutil.which',side_effect=lambda name,**kwargs:'/usr/bin/'+name):
+        assert dispatch(shot_item,[])==('/usr/bin/macaque-shot',[],'xcb')
+        assert dispatch(shot_item,['/tmp/video project.osp'])==('/usr/bin/macaque-shot',['/tmp/video project.osp'],'xcb')
+        assert dispatch(installed,[])==('/usr/bin/openshot-qt',[],'xcb')
+        shot.write_text('[Desktop Entry]\nExec=/usr/bin/macaque-shot %F\n')
+        assert dispatch(shot_item,[])==('/usr/bin/macaque-shot',[],'xcb')
+        shot.write_text('[Desktop Entry]\nExec=env macaque-shot %F\n')
+        assert dispatch(shot_item,[])==('/usr/bin/gio',['launch',str(shot)],'wayland')
+        shot.write_text('[Desktop Entry]\nExec=macaque-shot --unknown %F\n')
+        assert dispatch(shot_item,[])==('/usr/bin/gio',['launch',str(shot)],'wayland')
+        shot.write_text('[Desktop Entry]\nExec=macaque-shot %F\n')
     with patch('linux_app_compat.shutil.which',return_value=None):
+        assert openshot_target(shot_item,{'PATH':'/usr/bin'},[]) is None
         assert openshot_target(installed,{'PATH':'/usr/bin'},[]) is None
-print('PASS: native OpenShot uses XWayland, file arguments survive, Steam and other launch paths are unchanged')
+print('PASS: native OpenShot and Macaque Shot use XWayland, file arguments survive, Steam and other launch paths are unchanged')
