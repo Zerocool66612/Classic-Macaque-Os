@@ -2,6 +2,7 @@
 import os
 import json
 import re
+import stat
 import subprocess
 from pathlib import Path
 
@@ -105,26 +106,52 @@ def owned_launchers(info):
     return {key:item for key,item in entries().items()
             if Path(item['path']).resolve() in owned}
 
+def _existing_shortcut(directory_fd, filename, key):
+    """Read only a small regular file, without following a link or blocking."""
+    try:
+        fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     dir_fd=directory_fd)
+        with os.fdopen(fd, 'r', encoding='utf-8') as stream:
+            details = os.fstat(stream.fileno())
+            return (stat.S_ISREG(details.st_mode) and details.st_size <= 4096
+                    and json.loads(stream.read(4097)).get('id') == key)
+    except (OSError, ValueError, AttributeError):
+        return False
+
 def register_shortcuts(desktop, info):
-    """Create user launchers only for desktop entries actually owned by this package."""
+    """Only the installer may create package-owned launchers in Applications.
+
+    Never make the protected folder generally writable through Finder operations.
+    Open the real managed directory without following symlinks; use exclusive,
+    relative file creation so pre-existing items cannot be replaced.
+    """
     from linux_apps import SUFFIX
-    folder = desktop.disk.root/'Applications'
-    if desktop.disk.writable_folder(folder) != folder:
-        raise ValueError('Applications has been redirected.')
+    if not installed_package(info):
+        raise ValueError('The package installation could not be verified.')
+    folder = Path(desktop.disk.root).resolve() / 'Applications'
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError('Applications has been redirected or is unavailable.')
+    items = owned_launchers(info)
     count = 0
-    for key,item in owned_launchers(info).items():
-        name = ''.join(c for c in item['name'] if c not in '/\\' and ord(c)>=32).strip('. ')[:100] or 'Application'
-        for index in range(100):
-            target=folder/(name+(f' ({index+1})' if index else '')+SUFFIX)
-            try:
-                with target.open('x',encoding='utf-8') as out:json.dump({'id':key},out)
-                count+=1
-                break
-            except FileExistsError:
-                if not target.is_symlink() and target.is_file() and target.stat().st_size <= 4096:
-                    try:
-                        if json.loads(target.read_text()).get('id') == key:
-                            count+=1
-                            break
-                    except (OSError,ValueError,AttributeError):pass
-    return count
+    directory_fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for key, item in items.items():
+            name = ''.join(c for c in item['name'] if c not in '/\\' and ord(c)>=32).strip('. ')[:100] or 'Application'
+            # Respect Linux's byte-based filename limit with room for suffixes.
+            name = name.encode('utf-8')[:200].decode('utf-8', errors='ignore').rstrip('. ') or 'Application'
+            for index in range(100):
+                filename = name + (f' ({index+1})' if index else '') + SUFFIX
+                try:
+                    fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                 0o644, dir_fd=directory_fd)
+                    with os.fdopen(fd, 'w', encoding='utf-8') as out:
+                        json.dump({'id': key}, out)
+                    count += 1
+                    break
+                except FileExistsError:
+                    if _existing_shortcut(directory_fd, filename, key):
+                        count += 1
+                        break
+        return count
+    finally:
+        os.close(directory_fd)

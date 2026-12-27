@@ -45,10 +45,10 @@ with tempfile.TemporaryDirectory() as temp:
         installer.open_package(d,path)
         preview.assert_called_once_with(d,info);begin.assert_not_called()
     folder=root/'Applications';folder.mkdir()
-    d.disk.root=root;d.disk.writable_folder.return_value=folder
+    d.disk.root=root;d.disk.writable_folder.side_effect=ValueError("This system item is protected.")
     app_path=root/'example.desktop'
     # Only desktop entries owned by the package get a shortcut; never overwrite.
-    with patch.dict(sys.modules,{'linux_apps':SimpleNamespace(SUFFIX='.macaque-launcher',entries=lambda:{'test.desktop':{'name':'Test App','path':'/usr/share/applications/test.desktop'},'other.desktop':{'name':'Other','path':'/usr/share/applications/other.desktop'}})}),patch.object(installer.subprocess,'run',return_value=SimpleNamespace(stdout='/usr/share/applications/test.desktop\n')):
+    with patch.object(installer,'installed_package',return_value=True),patch.dict(sys.modules,{'linux_apps':SimpleNamespace(SUFFIX='.macaque-launcher',entries=lambda:{'test.desktop':{'name':'Test App','path':'/usr/share/applications/test.desktop'},'other.desktop':{'name':'Other','path':'/usr/share/applications/other.desktop'}})}),patch.object(installer.subprocess,'run',return_value=SimpleNamespace(stdout='/usr/share/applications/test.desktop\n')):
         assert installer.register_shortcuts(d,info)==1
         assert installer.register_shortcuts(d,info)==1
         assert len(list(folder.iterdir()))==1
