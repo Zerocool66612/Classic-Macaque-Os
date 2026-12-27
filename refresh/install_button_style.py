@@ -15,7 +15,13 @@ p=root/'theme.py';s=p.read_text()
 start=s.index(' QPushButton {{background:{c[\'panel\']};color:')
 end=s.index(' QLineEdit,QTextEdit,QPlainTextEdit,QListWidget',start)
 s=s[:start]+" {button_css(c,accent)}\n"+s[end:]
-s=s.replace("def stylesheet(mode,accent='#a9d7ff'):\n c=colors(mode)", "def stylesheet(mode,accent='#a9d7ff'):\n from button_style import button_css\n c=colors(mode)",1)
+# The 0.55 refinement wraps stylesheet() and moves its actual renderer to
+# _base_style(). Import inside the renderer, not its wrapper. Fail fast if
+# the packaged structure changes again instead of silently skipping this.
+renderer="_base_style" if "def _base_style(" in s else "stylesheet"
+anchor=f"def {renderer}(mode,accent='#a9d7ff'):\n c=colors(mode)"
+assert s.count(anchor)==1, 'Button renderer anchor not found: '+renderer
+s=s.replace(anchor, f"def {renderer}(mode,accent='#a9d7ff'):\n from button_style import button_css\n c=colors(mode)",1)
 old=" QPushButton:default {{border:2px solid {c['text']};}}\n QPushButton:focus,QToolButton:focus {{outline:1px dotted {c['text']};}}\n"
 assert s.count(old)==1;s=s.replace(old,'')
 compile(s,str(p),'exec');p.write_text(s)
