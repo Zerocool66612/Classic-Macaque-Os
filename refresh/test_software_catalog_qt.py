@@ -25,6 +25,7 @@ with TemporaryDirectory() as t:
     path=Path(t);d=Owner(path)
     store=AppImageStore(d)
     assert store.items.count()==8
+    assert all(not store.items.item(i).icon().isNull() for i in range(store.items.count()))
     store.query.setText('gimp')
     assert store.items.count()==1 and store.key()=='gimp'
     assert store.install_button.isEnabled() and not store.launch_button.isEnabled()
@@ -56,5 +57,6 @@ with TemporaryDirectory() as t:
         assert request.call_args.args[0]['related'] is True
     flat.loaded({'rows':['org.gimp.GIMP\tGIMP\tImage editor']})
     assert flat.selected()=='org.gimp.GIMP' and flat.items.item(0).text()=='GIMP · Image editor'
+    assert not flat.items.item(0).icon().isNull()
     store.close();flat.close();d.close()
 print('PASS: AppImage catalog search, install confirmation, installed state, launch, removal, failed verification and friendly Flathub result.')
