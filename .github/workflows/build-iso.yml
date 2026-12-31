@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.49'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.50'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1595,6 +1595,16 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.49 — Removable volume formatting\n\nRight-click an eligible SD card or USB drive and choose Format / Erase. Select FAT, exFAT or ext4, optionally name the volume, and type ERASE before the request. Use normal UDisks authorization, recheck block identity and kernel disk sequence, reject system, configured and read-only volumes, and never force an unmount. Formats existing recognized volumes only; does not edit the partition table or securely overwrite all sectors.\n\n"+p.read_text())
           PY05549
+      - name: Keep wallpaper behind the hidden menu bar (0.55.50)
+        run: |
+          python3 refresh/install_panel_wallpaper.py
+          python3 refresh/install_boot_progress.py
+          python3 -m py_compile desktop/panel_wallpaper.py desktop/panels.py desktop/desktop.py desktop/test_panels.py
+          python3 - <<'PY05550'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.50 — Wallpaper behind the hidden menu bar\n\nPaint a non-interactive Wayland background surface under the reserved menu strip. Use the same output-sized wallpaper for the desktop crop and backdrop; keep window geometry stable and fullscreen clients above the wallpaper. Preserve classic patterns and panel recovery. The Plymouth progress bar retains true progress and animates a small activity marker while startup is held open.\n\n"+p.read_text())
+          PY05550
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1677,7 +1687,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.49
+          test "$version" = 0.55.50
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
