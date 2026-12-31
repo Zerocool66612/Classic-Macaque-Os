@@ -62,8 +62,7 @@ patch('model.py', '        mount = self.fixed_volume(original.parent)',
             return resolved
         mount = self.fixed_volume(original.parent)''')
 patch('model.py', '        if self.fixed_volume(path):', '        if self.data_volume(path):')
-patch('model.py', '        if self.fixed_volume(path) or self.fixed_volume(parent):',
-      '        if self.data_volume(path) or self.data_volume(parent):')
+# The 0.55.25 Downloads layer already uses atomic no-replace commit_copy for every move.
 patch('model.py', "        if not name.strip() or name in ('.','..')", "        if not name.strip() or name.strip() in ('.','..')")
 patch('removable_drives.py', '            if not ok:return\n            try:disks=json.loads(text)',
       '''            if not ok:
@@ -141,19 +140,20 @@ patch('applications.py', "            location_status = 'Mounted drive · writab
       """            location_status = ('Removable drive · writable' if self.writable else 'Removable drive · read only') if self.d.disk.removable_volume(self.path) else 'Mounted drive · writable' if self.writable else""")
 # Existing cross-device moves fail EXDEV. For drag/drop only, copy by default
 # between removable media and Macaque HD (or between two different volumes).
-patch('file_drag_compat.py', '    # Normal Home folders allow copy import/export, not delete or move.',
+patch('file_drag_compat.py', '    # Other Home folders remain copy-only; ordinary Downloads supports moves.',
       '''    target_volume = disk.data_volume(target)
     if any(disk.data_volume(p) != target_volume for p in paths):
         return True
-    # Normal Home folders allow copy import/export, not delete or move.''')
+    # Other Home folders remain copy-only; ordinary Downloads supports moves.''')
 # Allow copy-out from read-only removable media without granting write access.
-patch('file_drag_compat.py', '        result = visible_home_path(disk, original)\n        if result == Path.home().resolve():',
-      '''        if disk.removable_volume(original.parent):
+patch('file_drag_compat.py', '        result = visible_home_path(disk, path)\n        if result == Path.home().resolve():',
+      '''        if disk.removable_volume(Path(path).parent):
             from removable_file_access import safe_item
-            result = safe_item(disk.removable_volumes, original)
+            result = safe_item(disk.removable_volumes, path)
             if disk.is_system_path(original):
                 raise ValueError('This system item is protected.')
         else:
-            result = visible_home_path(disk, original)
+            result = visible_home_path(disk, path)
         if result == Path.home().resolve():''')
 print('Removable file management installed.')
+
