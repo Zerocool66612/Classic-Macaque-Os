@@ -11,7 +11,7 @@ def supervise(argv, env, log, *, allow_recovery=True, spawn=subprocess.Popen):
         stopping = True
         if child is not None and child.poll() is None:
             child.terminate()
-    old = {sig: signal.signal(sig, stop) for sig in (signal.SIGTERM, signal.SIGINT)}
+    old = {sig: signal.signal(sig, stop) for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
     try:
         current = dict(env)
         for attempt in range(2):
@@ -23,7 +23,7 @@ def supervise(argv, env, log, *, allow_recovery=True, spawn=subprocess.Popen):
             code = child.wait()
             if stopping:
                 return 0
-            if (code in (0, -signal.SIGTERM, -signal.SIGINT) or not allow_recovery
+            if (code in (0, -signal.SIGTERM, -signal.SIGINT, -signal.SIGHUP) or not allow_recovery
                     or current.get('MACAQUE_SAFE_SESSION') == '1' or attempt):
                 return code
             log.write(('Desktop exited unexpectedly (%s); attempting one safe-session restart.\n' % code).encode())

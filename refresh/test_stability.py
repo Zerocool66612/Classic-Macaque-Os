@@ -42,7 +42,7 @@ class RecoveryTests(unittest.TestCase):
     def test_repeated_crash_is_bounded(self):
         code,attempts,_=self.simulate([1,2]);self.assertEqual(code,2);self.assertEqual(len(attempts),2)
     def test_no_restart_on_normal_exit_or_signal_or_safe_or_preview(self):
-        for code,env,allowed in [(0,NATIVE,True),(-signal.SIGTERM,NATIVE,True),(-signal.SIGINT,NATIVE,True),(1,dict(NATIVE,MACAQUE_SAFE_SESSION='1'),True),(1,NATIVE,False)]:
+        for code,env,allowed in [(0,NATIVE,True),(-signal.SIGTERM,NATIVE,True),(-signal.SIGINT,NATIVE,True),(-signal.SIGHUP,NATIVE,True),(1,dict(NATIVE,MACAQUE_SAFE_SESSION='1'),True),(1,NATIVE,False)]:
             actual,attempts,_=self.simulate([code],env,allowed);self.assertEqual(actual,code);self.assertEqual(len(attempts),1)
     def test_supervisor_stop_does_not_restart(self):
         child=Mock();child.poll.return_value=None
