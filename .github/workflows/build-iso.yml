@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.47'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.55.48'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -269,7 +269,7 @@ jobs:
       - name: Integrate automatic startup appearance and terminal dialog
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pil
+          sudo apt-get install -y python3-pil fonts-dejavu-core
           /usr/bin/python3 - <<'PY'
           from pathlib import Path
           import shutil
@@ -1198,12 +1198,7 @@ jobs:
           s=s.replace(r'\$','$')
           p.write_text(s)
           
-          # Use actual dark contrast instead of the former light card tinted grey.
-          from PIL import Image,ImageOps
-          original=Path('iso/startup/plymouth/startup.png')
-          im=Image.open(original).convert('L')
-          dark=ImageOps.colorize(ImageOps.invert(im),'#20242c','#eeeeee')
-          dark.save('desktop/boot-themes/dark/plymouth/startup.png')
+          # Purpose-built dark Plymouth artwork is installed by the 0.55.48 step.
           
           # Prove the ACTUAL installed login widget renders distinct surface pixels, not just
           # that a settings file reports dark. Run in the existing PySide6 chroot.
@@ -1569,6 +1564,14 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.55.47 — Removable drive file management\n\nWritable SD cards and USB volumes now support new folders, rename, duplicate, and file drag/drop. Cross-drive drags copy. Permanent removal requires explicit confirmation, and read-only, stale, nested and protected mounts are guarded. Drive icon Properties shows capacity, used and available space, filesystem, mount and access status. Existing fixed-drive and managed Trash behavior remains unchanged.\n\n"+p.read_text())
           PY05547
+      - name: Install original dark startup screen (0.55.48)
+        run: |
+          /usr/bin/python3 refresh/dark_boot_artwork.py
+          python3 - <<'PY05548'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.55.48 — Original dark startup screen\n\nReplace the inverted light Plymouth card with a purpose-built charcoal startup design, original full-color Macaque logo, readable typography, and the existing blue progress bar. Dark background matches the card; Classic and Light startup artwork, boot prompts, and GRUB behavior are unchanged.\n\n"+p.read_text())
+          PY05548
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1651,7 +1654,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.55.47
+          test "$version" = 0.55.48
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
