@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.01'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.02'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1615,6 +1615,16 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.56.01 — Stability and session recovery\\n\\nRestart and shutdown use the normal interactive login-manager authorization path. Preserve confirmation and unsaved-work checks, and report real errors without retrying power requests. An unexpected desktop exit attempts one safe-session relaunch without restarting the compositor; a second failure uses existing diagnostics. Local diagnostics report session and power authorization status. Hardware testing remains necessary.\\n\\n"+p.read_text())
           PY05601
+      - name: Repair native Steam desktop launch (0.56.02)
+        run: |
+          python3 refresh/install_steam_client.py
+          python3 desktop/test_steam_client.py
+          python3 -m py_compile desktop/steam_client.py desktop/linux_apps.py
+          python3 - <<'PY05602'
+          from pathlib import Path
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.56.02 — Steam desktop icon launch\n\nOrdinary native Steam icons launch the verified Steam executable directly with the existing session environment instead of GIO and theme overrides. Game URIs, Flatpak, custom launch commands and normal applications keep their existing launch behavior.\n\n"+p.read_text())
+          PY05602
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1697,7 +1707,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.56.01
+          test "$version" = 0.56.02
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
