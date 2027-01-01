@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.03'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.04'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1632,6 +1632,26 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.56.03 — Correct Alt+Tab window labels\n\nThe switcher uses each window's live title instead of the potentially incorrect desktop-entry name. Previews, reverse cycling and theme settings remain unchanged.\n\n"+p.read_text())
           PY05603
+      - name: Add clickable audio output selection (0.56.04)
+        run: |
+          python3 refresh/install_audio_output.py
+          python3 desktop/test_audio_output.py -v
+          python3 -m py_compile desktop/audio_output_backend.py desktop/audio_output_panel.py desktop/test_audio_output_qt.py
+          python3 - <<'PY05604'
+          from pathlib import Path
+          p=Path('build-desktop-deb.py')
+          s=p.read_text()
+          if 'pulseaudio-utils' not in s:
+              assert s.count('dependencies=')==1
+              p.write_text(s.replace('dependencies=',"dependencies=['pulseaudio-utils']+",1))
+          p=Path('iso/0100-macaque.hook.chroot')
+          s=p.read_text()
+          old='QT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_removable_format.py'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'\nQT_QPA_PLATFORM=offscreen MACAQUE_SILENT=1 python3 test_audio_output_qt.py'))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.56.04 — Clickable sound output controls\n\nChoose speakers, HDMI, headphones or a controller in Controls → Sound Output. Optionally move existing audio streams when selecting a device. Adjust volume, mute, test and refresh individual outputs without changing game-controller input. The advanced Audio Devices panel also moves active playback. Report any streams that could not be moved.\n\n"+p.read_text())
+          PY05604
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1714,7 +1734,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.56.03
+          test "$version" = 0.56.04
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
