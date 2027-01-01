@@ -15,8 +15,9 @@ def configure(root):
     if old is not None:root.remove(old)
     switch=ET.SubElement(root,'windowSwitcher',show='yes',preview='yes',outlines='yes',allWorkspaces='no')
     fields=ET.SubElement(switch,'fields')
-    for name,width in [('desktop_entry_name','34%'),('title','66%')]:
-        ET.SubElement(fields,'field',content=name,width=width)
+    # Shared app IDs (and stale desktop entries) can label unrelated windows
+    # with the same application name. Use the compositor's live window title.
+    ET.SubElement(fields,'field',content='title',width='100%')
     theme=root.find('theme')
     if theme is None:theme=ET.SubElement(root,'theme')
     for font in theme.findall("font[@place='OnScreenDisplay']"):theme.remove(font)

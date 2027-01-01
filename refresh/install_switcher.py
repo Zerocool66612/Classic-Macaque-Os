@@ -32,7 +32,9 @@ with tempfile.TemporaryDirectory() as tmp:
         dest=input_settings.render(rc)
         xml=ET.parse(dest/'rc.xml')
         assert len(xml.findall('windowSwitcher'))==1
-        assert [x.get('content') for x in xml.findall('windowSwitcher/fields/field')]==['desktop_entry_name','title']
+        # Titles are authoritative: do not fall back to a shared desktop entry.
+        assert [(x.get('content'),x.get('width')) for x in xml.findall('windowSwitcher/fields/field')]==[('title','100%')]
+        assert xml.find('windowSwitcher').get('preview')=='yes'
         assert len(xml.findall("theme/font[@place='OnScreenDisplay']"))==1
         assert xml.find("windowRules/windowRule[@skipWindowSwitcher='yes']") is not None
         for key,action in [('A-Tab','NextWindow'),('A-S-Tab','PreviousWindow')]:
