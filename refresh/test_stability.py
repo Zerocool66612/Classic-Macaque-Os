@@ -33,7 +33,7 @@ class RecoveryTests(unittest.TestCase):
         def spawn(argv,**kw):
             spawned.append(dict(kw['env']))
             code=codes[len(spawned)-1]
-            return SimpleNamespace(wait=lambda:code,poll=lambda:code)
+            return SimpleNamespace(wait=lambda **kwargs:code,poll=lambda:code)
         result=supervise(['fake'],env or NATIVE,log,allow_recovery=allowed,spawn=spawn)
         return result,spawned,log.getvalue()
     def test_crash_recovers_once(self):
@@ -46,9 +46,11 @@ class RecoveryTests(unittest.TestCase):
             actual,attempts,_=self.simulate([code],env,allowed);self.assertEqual(actual,code);self.assertEqual(len(attempts),1)
     def test_supervisor_stop_does_not_restart(self):
         child=Mock();child.poll.return_value=None
-        def wait(*a,**kw):
-            signal.getsignal(signal.SIGTERM)(signal.SIGTERM,None);child.poll.return_value=-signal.SIGTERM;return -signal.SIGTERM
-        child.wait.side_effect=wait
+        def first_wait(*a,**kw):
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM,None)
+            child.wait.side_effect=None;child.wait.return_value=-signal.SIGTERM
+            raise subprocess.TimeoutExpired('fake',0.5)
+        child.wait.side_effect=first_wait
         spawn=Mock(return_value=child)
         self.assertEqual(supervise(['fake'],NATIVE,io.BytesIO(),spawn=spawn),0);spawn.assert_called_once();child.terminate.assert_called_once()
 

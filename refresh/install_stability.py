@@ -10,7 +10,7 @@ def patch(name,old,new):
     if s.count(old)!=1:raise ValueError(f'{name}: expected exactly one anchor: {old!r}, got {s.count(old)}')
     s=s.replace(old,new,1);compile(s,str(p),'exec');p.write_text(s)
 
-for name in ('power_request.py','session_supervisor.py','test_stability.py'):
+for name in ('power_request.py','session_supervisor.py','session_helpers.py','test_stability.py'):
     shutil.copyfile(here/name,root/name)
 patch('session_actions.py','import os\n','import os,sys\nfrom pathlib import Path\n')
 patch('session_actions.py',"    return ['systemctl',action]","    return [sys.executable,str(Path(__file__).with_name('power_request.py')),action]")

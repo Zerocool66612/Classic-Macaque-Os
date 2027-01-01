@@ -136,7 +136,7 @@ jobs:
                           window.bar.apply_controls()
                           refresh=getattr(getattr(window,'content',None),'apply_web_scrollbars',None)
                           if refresh:refresh()""")
-          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.04'")
+          patch("desktop.py","VERSION='0.54.15'","VERSION='0.56.05'")
           patch("theme.py","    env=os.environ.copy()", """    if profile=='auto' and key.lower().endswith('.appimage'):
                   import re
                   app=re.split(r'[-_ .0-9]',Path(key).name.lower())[0]
@@ -1652,6 +1652,21 @@ jobs:
           p=Path('desktop/CHANGELOG.md')
           p.write_text("## 0.56.04 — Clickable sound output controls\n\nChoose speakers, HDMI, headphones or a controller in Controls → Sound Output. Optionally move existing audio streams when selecting a device. Adjust volume, mute, test and refresh individual outputs without changing game-controller input. The advanced Audio Devices panel also moves active playback. Report any streams that could not be moved.\n\n"+p.read_text())
           PY05604
+      - name: Isolate startup helper failures and bound session cleanup (0.56.05)
+        run: |
+          python3 refresh/install_session_reliability.py
+          python3 desktop/test_session_helpers.py -v
+          python3 -m py_compile desktop/wayland_session.py desktop/session_supervisor.py desktop/session_helpers.py
+          python3 - <<'PY05605'
+          from pathlib import Path
+          p=Path('desktop/run_checks.py')
+          s=p.read_text()
+          old="checks=['test_stability.py',"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,"checks=['test_session_helpers.py','test_stability.py',",1))
+          p=Path('desktop/CHANGELOG.md')
+          p.write_text("## 0.56.05 — Desktop session reliability\n\nOptional DBus setup, display restore, authentication, Bluetooth, power and sound restore helper failures no longer abort desktop startup. Log startup failures and keep the desktop available. Desktop recovery remains limited to one safe-session restart; child cleanup handles exit races and bounds waits for unresponsive helpers. No changes to lock authentication or the graphics stack.\n\n"+p.read_text())
+          PY05605
       - name: Test Macaque Web scrollbars in Chrome
         run: |
           cd desktop
@@ -1734,7 +1749,7 @@ jobs:
           tag="v${version}-preview-build-${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF_NAME" == "fix/file-management-05505" ]]; then tag="v${version}-slim-build-${GITHUB_RUN_NUMBER}"; fi
           stat -c "ISO size: %s bytes" "$image"
-          test "$version" = 0.56.04
+          test "$version" = 0.56.05
           if (( GITHUB_RUN_ATTEMPT > 1 )); then tag="$tag-attempt-$GITHUB_RUN_ATTEMPT"; fi
           boot_status=$(python3 -c 'import json,sys; print("passed" if json.load(open(sys.argv[1])).get("bios_live_userspace_reached") else "did not confirm startup; manual VM validation required")' "$image.boot-check.json")
           python3 - <<'PYNOTES'
